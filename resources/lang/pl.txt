@@ -1,0 +1,523 @@
+# Copixy — Polski
+# "@ " English (key), "= " translation. "\n" = line break.
+
+@ Copixy — Settings
+= Copixy — Ustawienia
+@ General
+= Ogólne
+@ Start with Windows
+= Uruchamiaj z systemem Windows
+@ Check for updates automatically (once a day, via GitHub)
+= Automatycznie sprawdzaj aktualizacje (raz dziennie, przez GitHub)
+@ Show coordinates
+= Pokazuj współrzędne
+@ Hotkey
+= Skrót
+@ press new keys
+= naciśnij nowe klawisze
+@ Toolbar size
+= Rozmiar paska
+@ Normal
+= Normalny
+@ Compact
+= Kompaktowy
+@ Theme
+= Motyw
+@ As in Windows
+= Jak w Windows
+@ Light
+= Jasny
+@ Dark
+= Ciemny
+@ Outside area dim
+= Przyciemnienie poza obszarem
+@ Language
+= Język
+@ Saving
+= Zapisywanie
+@ Folder
+= Folder
+@ Browse
+= Przeglądaj
+@ Folder for screenshots
+= Folder na zrzuty ekranu
+@ Default format
+= Domyślny format
+@ JPG quality
+= Jakość JPG
+@ File name
+= Nazwa pliku
+@ Append
+= Dołączaj
+@ Number
+= Numer
+@ Date
+= Data
+@ Time
+= Godzina
+@ Next #
+= Nast. nr
+@ Example:
+= Przykład:
+@ Ask for a file name when saving (Shift+click Save skips the dialog)
+= Pytaj o nazwę pliku przy zapisie (Shift+klik Zapisz pomija okno)
+@ Tools
+= Narzędzia
+@ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
+= Wybierz narzędzia zawsze widoczne na pasku; pozostałe trafią pod strzałkę. Przeciągaj narzędzia, aby zmienić ich kolejność.
+@ Please select at least one tool
+= Wybierz co najmniej jedno narzędzie
+@ Font
+= Czcionka
+@ Magnifier
+= Lupa
+@ Zoom
+= Powiększenie
+@ Size
+= Rozmiar
+@ Precision cursor
+= Kursor precyzyjny
+@ Precision cursor: guides and a ×10 area at the cursor (X copies the color)
+= Kursor precyzyjny: linie pomocnicze i obszar ×10 przy kursorze (X kopiuje kolor)
+@ Pixel mesh in the precision area
+= Siatka pikseli w obszarze precyzyjnym
+@ Nudge
+= Krok przesunięcia
+@ Nudge amount
+= Wielkość kroku
+@ Shift + arrow keys move the capture area by this amount (with Ctrl they resize it). Hold Shift while dragging a side of the area to resize it in steps of this amount.
+= Shift + strzałki przesuwają obszar zrzutu o tę wartość (z Ctrl zmieniają jego rozmiar). Przytrzymaj Shift, przeciągając bok obszaru, aby zmieniać rozmiar o ten krok.
+@ Help
+= Pomoc
+@ About
+= O programie
+@ Support
+= Wesprzyj
+@ Reset
+= Resetuj
+@ Cancel
+= Anuluj
+@ Save
+= Zapisz
+@ Close (Esc)
+= Zamknij (Esc)
+@ Add a modifier (Ctrl, Alt or Win) to a regular key,\notherwise it will stop working in other programs.
+= Dodaj do zwykłego klawisza modyfikator (Ctrl, Alt lub Win),\ninaczej przestanie on działać w innych programach.
+@ Line
+= Linia
+@ Polyline
+= Łamana
+@ Pencil
+= Ołówek
+@ Rectangle
+= Prostokąt
+@ Ellipse
+= Elipsa
+@ Text
+= Tekst
+@ Cursor
+= Kursor
+@ Hand
+= Dłoń
+@ click to show / hide, drag to reorder
+= kliknij, aby pokazać / ukryć, przeciągnij, aby zmienić kolejność
+@ Copixy — Help
+= Copixy — Pomoc
+@ Action
+= Czynność
+@ Shortcut
+= Skrót
+@ Close
+= Zamknij
+@ Shortcuts
+= Skróty klawiszowe
+@ About Copixy
+= O programie Copixy
+@ Version {0}
+= Wersja {0}
+@ (portable)
+= (przenośna)
+@ Created by {0}
+= Autor: {0}
+@ © {0} {1}. All rights reserved.
+= © {0} {1}. Wszelkie prawa zastrzeżone.
+@ Support Copixy
+= Wesprzyj Copixy
+@ Check for updates
+= Sprawdź aktualizacje
+@ Interface font: Tahoma (part of Windows), Lato as a fallback.
+= Czcionka interfejsu: Tahoma (część systemu Windows), zapasowo Lato.
+@ Bundled fonts: Lato and Inter (text tool) — SIL Open Font License 1.1
+= Dołączone czcionki: Lato i Inter (narzędzie tekstu) — SIL Open Font License 1.1
+@ Checking for updates…
+= Sprawdzanie aktualizacji…
+@ Copixy {0} is available — open the download page
+= Dostępny jest Copixy {0} — otwórz stronę pobierania
+@ You have the latest version ({0}).
+= Masz najnowszą wersję ({0}).
+@ No connection to GitHub. Check your internet connection and try again.
+= Brak połączenia z GitHub. Sprawdź połączenie z internetem i spróbuj ponownie.
+@ No published release found on GitHub.
+= Na GitHub nie znaleziono opublikowanej wersji.
+@ GitHub is limiting requests right now. Try again in an hour.
+= GitHub ogranicza teraz zapytania. Spróbuj ponownie za godzinę.
+@ GitHub returned an unexpected answer. Try again later.
+= GitHub zwrócił nieoczekiwaną odpowiedź. Spróbuj później.
+@ Copixy is free and has no ads. If it saves you time, you can support its development.
+= Copixy jest darmowy i bez reklam. Jeśli oszczędza Ci czas, możesz wesprzeć jego rozwój.
+@ Open Boosty
+= Otwórz Boosty
+@ One-time or monthly, by bank card
+= Jednorazowo lub co miesiąc, kartą płatniczą
+@ Crypto
+= Kryptowaluty
+@ Copy
+= Kopiuj
+@ Copied
+= Skopiowano
+@ Couldn't access the clipboard. Select the address and press Ctrl+C.
+= Brak dostępu do schowka. Zaznacz adres i naciśnij Ctrl+C.
+@ Send each coin only on the network shown — a transfer on another network will be lost. After pasting, check the first and last characters of the address.
+= Wysyłaj każdą monetę tylko w podanej sieci — przelew w innej sieci przepadnie. Po wklejeniu sprawdź pierwsze i ostatnie znaki adresu.
+@ QR code
+= Kod QR
+@ Running in the system tray. Capture: {0} or click the tray icon.
+= Działa w zasobniku systemowym. Zrzut: {0} lub kliknięcie ikony.
+@ Could not register {0} — it may be used by another program. Choose another one in Settings.
+= Nie udało się zarejestrować {0} — może używa go inny program. Wybierz inny w ustawieniach.
+@ Screen capture failed:
+= Nie udało się zrobić zrzutu ekranu:
+@ Saved
+= Zapisano
+@ Click to open the folder.
+= Kliknij, aby otworzyć folder.
+@ Copixy {0} is available
+= Dostępny jest Copixy {0}
+@ You have version {0}. Click here to open the download page.
+= Masz wersję {0}. Kliknij tutaj, aby otworzyć stronę pobierania.
+@ Copixy is up to date
+= Copixy jest aktualny
+@ No published release found on GitHub. Click here to open the releases page.
+= Na GitHub nie znaleziono opublikowanej wersji. Kliknij tutaj, aby otworzyć stronę wydań.
+@ GitHub returned an unexpected answer. Click here to open the releases page.
+= GitHub zwrócił nieoczekiwaną odpowiedź. Kliknij tutaj, aby otworzyć stronę wydań.
+@ Couldn't check for updates
+= Nie udało się sprawdzić aktualizacji
+@ Hotkey {0} is used by another program. Choose another one.
+= Skrót {0} jest używany przez inny program. Wybierz inny.
+@ Take screenshot
+= Zrób zrzut ekranu
+@ Open screenshots folder
+= Otwórz folder zrzutów
+@ Check for updates…
+= Sprawdź aktualizacje…
+@ Settings…
+= Ustawienia…
+@ Exit
+= Zakończ
+@ Capture
+= Zrzut
+@ Take a screenshot
+= Zrobić zrzut ekranu
+@ Hotkey (PrtSc by default)
+= Skrót (domyślnie PrtSc)
+@ Click the tray icon
+= Kliknięcie ikony w zasobniku
+@ Close capture
+= Zamknąć zrzut
+@ Selecting an area
+= Zaznaczanie obszaru
+@ Square selection
+= Zaznaczenie kwadratowe
+@ Shift + drag
+= Shift + przeciąganie
+@ Grow from the center
+= Od środka
+@ Alt + drag
+= Alt + przeciąganie
+@ Select the whole monitor
+= Zaznaczyć cały monitor
+@ Click without dragging
+= Kliknięcie bez przeciągania
+@ Move the frame
+= Przesunąć ramkę
+@ Drag inside the frame (Move)
+= Przeciąganie wewnątrz ramki (Przesuń)
+@ Move the frame with any tool
+= Przesunąć ramkę dowolnym narzędziem
+@ Hold Space + drag
+= Spacja + przeciąganie
+@ Nudge the frame by 1 px
+= Przesunąć ramkę o 1 px
+@ Arrow keys
+= Strzałki
+@ Nudge by the nudge amount
+= Przesunąć o krok
+@ Shift + arrow keys
+= Shift + strzałki
+@ Resize the frame
+= Zmienić rozmiar ramki
+@ Ctrl + arrow keys (Shift: nudge amount)
+= Ctrl + strzałki (Shift: krok)
+@ Resize in nudge steps
+= Zmieniać rozmiar o krok
+@ Shift + drag a side of the frame
+= Shift + przeciąganie boku ramki
+@ Keep a square while resizing
+= Zachować kwadrat przy zmianie rozmiaru
+@ Shift + drag a corner
+= Shift + przeciąganie narożnika
+@ Exact size
+= Dokładny rozmiar
+@ Type in the W / H fields, Enter
+= Wpisz w pola W / H, Enter
+@ Exact position
+= Dokładna pozycja
+@ Click x / y above the frame, type, Enter
+= Kliknij x / y nad ramką, wpisz, Enter
+@ Move
+= Przesuń
+@ M or V
+= M lub V
+@ Finish a polyline
+= Zakończyć łamaną
+@ Right-click or Enter
+= Prawy przycisk lub Enter
+@ Hand (pointing cursor)
+= Dłoń (kursor wskazujący)
+@ Eraser
+= Gumka
+@ More tools (not shown on the toolbar)
+= Więcej narzędzi (poza paskiem)
+@ Chevron next to the tools — the picked one takes the last place
+= Strzałka obok narzędzi — wybrane trafia na ostatnie miejsce
+@ Choose the visible tools
+= Wybrać widoczne narzędzia
+@ Settings → Tools
+= Ustawienia → Narzędzia
+@ Drop the current tool
+= Odłożyć bieżące narzędzie
+@ Right-click
+= Prawy przycisk
+@ Drawing
+= Rysowanie
+@ Dashed on / off
+= Linia przerywana wł. / wył.
+@ Arrowhead on / off (line, polyline)
+= Grot strzałki wł. / wył. (linia, łamana)
+@ Filled rectangle / ellipse on / off
+= Wypełniony prostokąt / elipsa wł. / wył.
+@ Snap to 45° / square / circle
+= Przyciąganie do 45° / kwadratu / koła
+@ Shift while drawing
+= Shift podczas rysowania
+@ Draw from the center
+= Rysować od środka
+@ Alt while drawing
+= Alt podczas rysowania
+@ Opacity 10…90 % / 100 %
+= Krycie 10…90 % / 100 %
+@ Thickness, text or eraser size
+= Grubość, rozmiar tekstu lub gumki
+@ Mouse wheel
+= Kółko myszy
+@ Erase all drawings
+= Usunąć wszystkie rysunki
+@ Delete the hovered text or cursor
+= Usunąć tekst lub kursor pod myszą
+@ Delete, or click ×
+= Delete lub kliknięcie ×
+@ New line
+= Nowy wiersz
+@ Finish editing
+= Zakończyć edycję
+@ Esc, Ctrl+Enter, or click away
+= Esc, Ctrl+Enter lub kliknięcie obok
+@ Paste
+= Wklej
+@ Move the caret
+= Przesuwać kursor tekstu
+@ Arrow keys, Home / End
+= Strzałki, Home / End
+@ Move by word / to the start or end
+= O słowo / na początek lub koniec
+@ Delete before / after the caret
+= Usuwać przed / za kursorem
+@ Delete a word
+= Usunąć słowo
+@ Edit existing text
+= Edytować istniejący tekst
+@ Click it
+= Kliknij go
+@ Move text
+= Przesunąć tekst
+@ Drag it
+= Przeciągnij go
+@ Show while held
+= Pokazywać, gdy przytrzymane
+@ Hold Z
+= Przytrzymaj Z
+@ Turn on
+= Włączyć
+@ Magnifier button on the toolbar
+= Przycisk lupy na pasku
+@ Turn off
+= Wyłączyć
+@ Right-click, Esc, or pick a tool
+= Prawy przycisk, Esc lub wybór narzędzia
+@ Precision cursor (on / off in Settings)
+= Kursor precyzyjny (wł. / wył. w ustawieniach)
+@ Guides and a ×10 area
+= Linie pomocnicze i obszar ×10
+@ While selecting an area
+= Podczas zaznaczania obszaru
+@ ×10 area at the frame
+= Obszar ×10 przy ramce
+@ Point at a frame edge or corner
+= Wskaż krawędź lub narożnik ramki
+@ Copy the color under the cursor
+= Skopiować kolor pod kursorem
+@ X (before the area is selected)
+= X (przed zaznaczeniem obszaru)
+@ Hide it for a while
+= Ukryć go na chwilę
+@ Turn on the magnifier
+= Włączyć lupę
+@ Copy and save
+= Kopiowanie i zapis
+@ Copy to clipboard
+= Kopiuj do schowka
+@ Ctrl+C, Enter or double-click
+= Ctrl+C, Enter lub dwuklik
+@ Save without the dialog
+= Zapisać bez okna
+@ Ctrl+Shift+S or Shift+click Save
+= Ctrl+Shift+S lub Shift+klik Zapisz
+@ Undo
+= Cofnij
+@ Redo
+= Ponów
+@ Ctrl+Y or Ctrl+Shift+Z
+= Ctrl+Y lub Ctrl+Shift+Z
+@ Bitcoin network
+= Sieć Bitcoin
+@ Send only BTC on the Bitcoin network to this address.
+= Wysyłaj na ten adres tylko BTC w sieci Bitcoin.
+@ TRON network (TRC20)
+= Sieć TRON (TRC20)
+@ Send only USDT on the TRON network (TRC20) to this address.
+= Wysyłaj na ten adres tylko USDT w sieci TRON (TRC20).
+@ SOL, USDT or USDC on the Solana network
+= SOL, USDT lub USDC w sieci Solana
+@ Send only SOL or Solana-network tokens (USDT, USDC) to this address.
+= Wysyłaj na ten adres tylko SOL lub tokeny sieci Solana (USDT, USDC).
+@ Lightweight screenshot tool for Windows with annotations, a precision magnifier and pixel-exact area selection.
+= Lekkie narzędzie do zrzutów ekranu dla Windows z adnotacjami, precyzyjną lupą i zaznaczaniem obszaru z dokładnością do piksela.
+@ Right-click to exit magnifier
+= Prawy przycisk, aby wyjść z lupy
+@ Edit sizes
+= Edytuj rozmiary
+@ Erase all
+= Usuń wszystko
+@ Could not copy to clipboard:
+= Nie udało się skopiować do schowka:
+@ Save screenshot
+= Zapisz zrzut
+@ Could not save the file:
+= Nie udało się zapisać pliku:
+@ Screenshot Area Sizes
+= Rozmiary obszaru zrzutu
+@ Width
+= Szerokość
+@ Height
+= Wysokość
+@ Aspect ratio
+= Proporcje
+@ Add new size
+= Nowy rozmiar
+@ Apply
+= Zastosuj
+@ Delete this size
+= Usuń ten rozmiar
+@ Width, px — type a number and press Enter
+= Szerokość w px — wpisz liczbę i naciśnij Enter
+@ Height, px — type a number and press Enter
+= Wysokość w px — wpisz liczbę i naciśnij Enter
+@ Screenshot area sizes
+= Rozmiary obszaru zrzutu
+@ More drawing tools
+= Więcej narzędzi rysowania
+@ Small — 24 px
+= Mały — 24 px
+@ Medium — 40 px
+= Średni — 40 px
+@ Large — 64 px
+= Duży — 64 px
+@ Erase all drawings (Delete)
+= Usuń wszystkie rysunki (Delete)
+@ Color — click for the palette
+= Kolor — kliknij, aby otworzyć paletę
+@ Font weight
+= Grubość czcionki
+@ Blend mode
+= Tryb mieszania
+@ Move area (M)
+= Przesuń obszar (M)
+@ Eraser (E)
+= Gumka (E)
+@ Magnifier (or hold Z)\nRight-click to exit
+= Lupa (lub przytrzymaj Z)\nPrawy przycisk, aby wyjść
+@ Undo (Ctrl+Z)
+= Cofnij (Ctrl+Z)
+@ Redo (Ctrl+Y)
+= Ponów (Ctrl+Y)
+@ Settings
+= Ustawienia
+@ Save (Ctrl+S)\nShift+click — save without dialog
+= Zapisz (Ctrl+S)\nShift+klik — zapis bez okna
+@ Copy to clipboard (Ctrl+C)
+= Kopiuj do schowka (Ctrl+C)
+@ Custom color…
+= Własny kolor…
+@ Arrowhead on/off (A)
+= Grot strzałki wł./wył. (A)
+@ Filled shape on/off (F)
+= Wypełnienie wł./wył. (F)
+@ Dashed on/off (D)
+= Linia przerywana wł./wył. (D)
+@ Smaller (mouse wheel)
+= Mniejszy (kółko myszy)
+@ Bigger (mouse wheel)
+= Większy (kółko myszy)
+@ Thinner (mouse wheel)
+= Cieńszy (kółko myszy)
+@ Thicker (mouse wheel)
+= Grubszy (kółko myszy)
+@ Less opaque (keys 1…0)
+= Mniej kryjący (klawisze 1…0)
+@ More opaque (keys 1…0)
+= Bardziej kryjący (klawisze 1…0)
+@ Multiply
+= Mnożenie
+@ Screen
+= Mnożenie odwrotności
+@ Overlay
+= Nakładka
+@ Soft light
+= Łagodne światło
+@ Darken
+= Ciemniej
+@ Lighten
+= Jaśniej
+@ Difference
+= Różnica
+@ Font weight: Light
+= Cienka
+@ Font weight: Regular
+= Normalna
+@ Font weight: Medium
+= Średnia
+@ Font weight: SemiBold
+= Półgruba
+@ Font weight: Bold
+= Gruba

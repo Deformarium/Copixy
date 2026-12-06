@@ -20,6 +20,8 @@ for %%f in (resources\icons\*.png) do (
 rem cursor images for the Cursor tool
 for %%f in (resources\cursors\*.png) do >>"%RSP%" echo /resource:%%f,icon.%%~nxf
 for %%f in (resources\fonts\*.ttf) do >>"%RSP%" echo /resource:%%f,font.%%~nxf
+rem UI translations (see src\Loc.cs)
+for %%f in (resources\lang\*.txt) do >>"%RSP%" echo /resource:%%f,lang.%%~nxf
 >>"%RSP%" echo /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.dll /r:System.Core.dll
 >>"%RSP%" echo src\*.cs
 

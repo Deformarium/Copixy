@@ -57,177 +57,155 @@ namespace Copixy
         }
     }
 
-    /// <summary>Support window: Boosty plus crypto wallets with Copy and QR.</summary>
-    class SupportForm : Form
+    /// <summary>Support window (Figma "Support Copixy UI"): Boosty plus crypto wallets with Copy and QR.</summary>
+    class SupportForm : DsWindow
     {
-        static readonly Color Muted = Color.FromArgb(100, 100, 112);
-        static readonly Color Field = Color.FromArgb(244, 245, 247);
-
-        public SupportForm()
+        public SupportForm() : base(L.T("Support Copixy"), 560, false)
         {
             SuspendLayout();
-            Font = new Font("Segoe UI", 9f);
-            AutoScaleDimensions = new SizeF(96f, 96f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "Support Copixy";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MinimizeBox = false;
-            MaximizeBox = false;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.White;
-            try { Icon = Res.AppIcon(32); } catch { }
-
-            const int W = 560, L = 24;
-            int y = 18;
-
-            Controls.Add(new Label { Text = "Support Copixy", Location = new Point(L, y), AutoSize = true, Font = new Font("Segoe UI", 13f, FontStyle.Bold), ForeColor = Color.FromArgb(24, 24, 32) });
-            y += 34;
-            Controls.Add(new Label
-            {
-                Text = "Copixy is free and has no ads. If it saves you time, you can support its development.",
-                Location = new Point(L, y), Size = new Size(W - L * 2, 36), ForeColor = Color.FromArgb(40, 40, 48)
-            });
-            y += 46;
+            var h = Label(Body, L.T("Support Copixy"), 24, 12, 512, 24, t => t.TextSecondary);
+            h.Px = 15; h.Weight = 700;   // Label/Label Lg
+            var intro = Paragraph(Body, L.T("Copixy is free and has no ads. If it saves you time, you can support its development."), 24, 42, 512);
+            int y = 42 + 16 * intro.Lines + 16;   // texts flow down when a translation wraps
 
             // --- Boosty ---
-            var logos = new System.Collections.Generic.List<Tuple<PictureBox, string>>();
-            var bl = new PictureBox { Location = new Point(L, y), Size = new Size(32, 32), SizeMode = PictureBoxSizeMode.CenterImage };
-            Controls.Add(bl); logos.Add(Tuple.Create(bl, "boosty_logo"));
-            Controls.Add(new Label { Text = "Boosty", Location = new Point(L + 44, y - 1), AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) });
-            Controls.Add(new Label { Text = "One-time or monthly, by bank card", Location = new Point(L + 44, y + 17), AutoSize = true, ForeColor = Muted });
-            var boosty = new Button { Text = "Open Boosty", Location = new Point(W - L - 110, y + 2), Size = new Size(110, 28), FlatStyle = FlatStyle.System };
+            var c = Put(Body, new DsCard(null), 12, y, 536, 64);
+            Put(c, new Logo("boosty_logo"), 12, 12, 40, 40);
+            int bw = Math.Max(136, ButtonW(L.T("Open Boosty")));
+            NameLines(c, "Boosty", L.T("One-time or monthly, by bank card"), 524 - bw - 12 - 76);   // clear of the button
+            var boosty = Put(c, new DsButton(L.T("Open Boosty"), DsButton.Kind.Outlined), 524 - bw, 18, bw, 28);
             boosty.Click += delegate { AppInfo.OpenLink(AppInfo.Donate, this); };
-            Controls.Add(boosty);
-            y += 50;
+            y += 64 + 8;
 
-            Controls.Add(new Label { Location = new Point(L, y), Size = new Size(W - L * 2, 1), BackColor = Color.FromArgb(226, 228, 233) });
-            y += 14;
-            Controls.Add(new Label { Text = "Crypto", Location = new Point(L, y), AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) });
-            y += 26;
+            var crypto = Label(Body, L.T("Crypto"), 24, y, 200, 24, t => t.TextSecondary);
+            crypto.Px = 15; crypto.Weight = 700;   // Label/Label Lg
+            y += 32;
 
-            // --- wallets ---
-            var mono = new Font("Consolas", 9.5f);
+            // --- wallets: [address] [Copy] [QR]; Copy is as wide as its longer text, the address field gives way ---
+            string copyText = L.T("Copy"), copiedText = L.T("Copied");
+            int copyW = Math.Max(64, Math.Max(ButtonW(copyText), ButtonW(copiedText) - 8));   // "Copied" may use 8 px padding (as in English)
+            int fieldW = 524 - 12 - 64 - 8 - copyW - 8;
             foreach (var w in Donations.Wallets)
             {
                 var wl = w;
-                var pic = new PictureBox { Location = new Point(L, y), Size = new Size(32, 32), SizeMode = PictureBoxSizeMode.CenterImage };
-                Controls.Add(pic); logos.Add(Tuple.Create(pic, w.Logo));
-                Controls.Add(new Label { Text = w.Name, Location = new Point(L + 44, y - 1), AutoSize = true, Font = new Font("Segoe UI", 9.5f, FontStyle.Bold) });
-                Controls.Add(new Label { Text = w.Network, Location = new Point(L + 44, y + 17), AutoSize = true, ForeColor = Muted });
-                y += 40;
-
-                var addr = new TextBox
-                {
-                    Text = w.Address, ReadOnly = true, Font = mono, BackColor = Field,
-                    BorderStyle = BorderStyle.FixedSingle, Location = new Point(L, y + 1), Size = new Size(W - L * 2 - 150, 24),
-                };
-                Controls.Add(addr);
-
-                var copy = new Button { Text = "Copy", Location = new Point(W - L - 142, y), Size = new Size(70, 27), FlatStyle = FlatStyle.System };
+                c = Put(Body, new DsCard(null), 12, y, 536, 100);
+                Put(c, new Logo(w.Logo), 12, 12, 40, 40);
+                NameLines(c, w.Name, L.T(w.Network), 448);
+                var addr = Field(c, 12, 60, fieldW, w.Address);
+                addr.ReadOnly = true;
+                addr.Selectable = true;   // DS Read Only surface; click and select still work
+                addr.Box.TabStop = true;
+                var copy = Put(c, new DsButton(copyText, DsButton.Kind.Outlined), 12 + fieldW + 8, 60, copyW, 28);
                 var timer = new Timer { Interval = 1500 };
-                timer.Tick += delegate { timer.Stop(); copy.Text = "Copy"; };
+                timer.Tick += delegate { timer.Stop(); copy.Text = copyText; copy.Invalidate(); };
                 copy.Click += delegate
                 {
-                    try { Clipboard.SetText(wl.Address); copy.Text = "Copied ✓"; timer.Stop(); timer.Start(); }
-                    catch { MessageBox.Show(this, "Couldn't access the clipboard. Select the address and press Ctrl+C.", "Copixy"); }
+                    try { Clipboard.SetText(wl.Address); copy.Text = copiedText; copy.Invalidate(); timer.Stop(); timer.Start(); }
+                    catch { MessageBox.Show(this, L.T("Couldn't access the clipboard. Select the address and press Ctrl+C."), "Copixy"); }
                 };
                 Disposed += delegate { timer.Dispose(); };
-                Controls.Add(copy);
-
-                var qr = new Button { Text = "QR", Location = new Point(W - L - 66, y), Size = new Size(66, 27), FlatStyle = FlatStyle.System };
+                var qr = Put(c, new DsButton("QR", DsButton.Kind.Outlined), 460, 60, 64, 28);
                 qr.Click += delegate { using (var f = new QrForm(wl)) f.ShowDialog(this); };
-                Controls.Add(qr);
-                y += 46;
+                y += 108;
             }
 
-            Controls.Add(new Label
-            {
-                Text = "Send each coin only on the network shown — a transfer on another network will be lost. " +
-                       "After pasting, check the first and last characters of the address.",
-                Location = new Point(L, y), Size = new Size(W - L * 2, 36), ForeColor = Color.FromArgb(176, 92, 0)
-            });
-            y += 46;
+            var note = Put(Body, new DsNote(L.T("Send each coin only on the network shown — a transfer on another network will be lost. " +
+                                                "After pasting, check the first and last characters of the address.")) { Boxed = false }, 0, y + 4, 560, 48);
+            note.Height = Math.Max(P(48), note.FitHeight());
+            y += 4 + (int)Math.Round(note.Height / k) + 12;
 
-            var ok = new Button { Text = "Close", Location = new Point(W - L - 88, y), Size = new Size(88, 28), DialogResult = DialogResult.OK, FlatStyle = FlatStyle.System };
-            Controls.Add(ok);
-            AcceptButton = ok;
-            CancelButton = ok;
-            ClientSize = new Size(W, y + 28 + 16);
-
-            Load += delegate
-            {
-                int px = (int)Math.Round(32 * FormDpi.Scale(this));
-                foreach (var t in logos) t.Item1.Image = Donations.Scaled(Res.Icon(t.Item2), px);
-                ActiveControl = ok;   // don't start with an address selected
-            };
+            var close = AddButton(L.T("Close"), DsButton.Kind.Fill);
+            close.DialogResult = DialogResult.OK;
+            AcceptButton = close;
+            CancelButton = close;
+            SetBody(y, 0);
             ResumeLayout(false);
+            Load += delegate { ActiveControl = close; };   // don't start with an address selected
+        }
+
+        /// <summary>Design width of a button with this text: text + 12 on each side.</summary>
+        int ButtonW(string text) { return (int)Math.Ceiling(Dk.TextWidth(this, text, Dk.Label(this)) / k) + 24; }
+
+        /// <summary>Name (Label Lg 15 Bold) and network (Body Sm 12, Text/Secondary) next to the 40 px logo (gap 24).</summary>
+        void NameLines(Control card, string name, string sub, int w)
+        {
+            var n = Label(card, name, 76, 12, w, 24);
+            n.Px = 15; n.Weight = 700;
+            Label(card, sub, 76, 36, w, 16, t => t.TextSecondary);
+        }
+
+        /// <summary>Logo 40 px, rendered for the screen scale.</summary>
+        class Logo : Control
+        {
+            readonly string set;
+            public Logo(string name)
+            {
+                set = name + "-40";
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+                BackColor = Color.Transparent;
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var b = Res.Scaled(set, Height);
+                if (b == null) return;
+                var g = e.Graphics;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.DrawImage(b, new Rectangle(0, 0, Width, Height));
+            }
         }
     }
 
     /// <summary>Large QR code of one address, for paying from a phone.</summary>
-    class QrForm : Form
+    class QrForm : DsWindow
     {
         readonly Bitmap qr;
-        readonly Panel box;
 
-        public QrForm(Wallet w)
+        public QrForm(Wallet w) : base(w.Name + " — " + L.T("QR code"), 360, false)
         {
             SuspendLayout();
-            Font = new Font("Segoe UI", 9f);
-            AutoScaleDimensions = new SizeF(96f, 96f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            Text = w.Name + " — QR code";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MinimizeBox = false;
-            MaximizeBox = false;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.White;
-            try { Icon = Res.AppIcon(32); } catch { }
-
-            const int W = 360, L = 20;
-            int y = 16;
-            Controls.Add(new Label { Text = w.Name, Location = new Point(L, y), AutoSize = true, Font = new Font("Segoe UI", 11f, FontStyle.Bold) });
-            y += 24;
-            Controls.Add(new Label { Text = w.Network, Location = new Point(L, y), AutoSize = true, ForeColor = Color.FromArgb(100, 100, 112) });
-            y += 26;
-
+            Label(Body, L.T(w.Network), 24, 12, 312, 16, t => t.TextSecondary);
             qr = Res.Icon(w.Qr);
-            box = new Panel { Location = new Point((W - 240) / 2, y), Size = new Size(240, 240), BackColor = Color.White };
-            box.Paint += PaintQr;
-            Controls.Add(box);
-            y += 248;
-
-            Controls.Add(new TextBox
-            {
-                Text = w.Address, ReadOnly = true, Multiline = true, BorderStyle = BorderStyle.None, BackColor = Color.White,
-                Font = new Font("Consolas", 9f), Location = new Point(L, y), Size = new Size(W - L * 2, 34), TextAlign = HorizontalAlignment.Center,
-            });
-            y += 40;
-            Controls.Add(new Label { Text = w.Warning, Location = new Point(L, y), Size = new Size(W - L * 2, 34), ForeColor = Color.FromArgb(176, 92, 0), TextAlign = ContentAlignment.TopCenter });
-            y += 42;
-
-            var ok = new Button { Text = "Close", Location = new Point(W - L - 88, y), Size = new Size(88, 28), DialogResult = DialogResult.OK, FlatStyle = FlatStyle.System };
-            Controls.Add(ok);
-            AcceptButton = ok;
-            CancelButton = ok;
-            ClientSize = new Size(W, y + 28 + 14);
-            Load += delegate { ActiveControl = ok; };
+            Put(Body, new QrBox(this), 52, 40, 256, 256);
+            var addr = Paragraph(Body, w.Address, 24, 308, 312);
+            addr.Align = StringAlignment.Center;
+            int y = 308 + (int)Math.Round(addr.Height / k) + 12;
+            var note = Put(Body, new DsNote(L.T(w.Warning)), 12, y, 336, 40);
+            note.Height = note.FitHeight();
+            y += (int)Math.Round(note.Height / k) + 12;
+            var close = AddButton(L.T("Close"), DsButton.Kind.Fill);
+            close.DialogResult = DialogResult.OK;
+            AcceptButton = close;
+            CancelButton = close;
+            SetBody(y, 0);
             ResumeLayout(false);
+            Load += delegate { ActiveControl = close; };
         }
 
-        // Whole-pixel modules with nearest-neighbour scaling: crisp and easy to scan.
-        void PaintQr(object sender, PaintEventArgs e)
+        /// <summary>White plate with whole-pixel modules, nearest-neighbour scaled: crisp and easy to scan.</summary>
+        class QrBox : Control
         {
-            if (qr == null) return;
-            int area = Math.Min(box.ClientSize.Width, box.ClientSize.Height);
-            int k = Math.Max(1, area / qr.Width);
-            int s = qr.Width * k;
-            var g = e.Graphics;
-            g.InterpolationMode = InterpolationMode.NearestNeighbor;
-            g.PixelOffsetMode = PixelOffsetMode.Half;
-            g.DrawImage(qr, new Rectangle((box.ClientSize.Width - s) / 2, (box.ClientSize.Height - s) / 2, s, s));
+            readonly QrForm f;
+            public QrBox(QrForm f)
+            {
+                this.f = f;
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+                BackColor = Color.Transparent;
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var g = e.Graphics;
+                float k = Ds.K(this);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Theme.Fill(g, new RectangleF(0, 0, Width, Height), 8 * k, Color.White);
+                if (f.qr == null) return;
+                int area = Width - (int)(16 * k);
+                int m = Math.Max(1, area / f.qr.Width);
+                int s = f.qr.Width * m;
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.DrawImage(f.qr, new Rectangle((Width - s) / 2, (Height - s) / 2, s, s));
+            }
         }
     }
 }

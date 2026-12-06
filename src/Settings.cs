@@ -13,16 +13,16 @@ namespace Copixy
     {
         // General
         public bool AutoStart = false;
-        public bool StartInTray = true;
-        public bool ToolsInMenu = true;          // drawing tools under a chevron
         public int UiSize = 0;                   // toolbar size: 0 Normal, 1 Compact
-        public bool ShowHint = true;             // "Select an area" hint in the middle of the screen at capture start
+        public int Theme = 0;                    // 0 as in Windows, 1 Light, 2 Dark
+        public int DimPercent = 50;              // darkening of the area outside the selection: 0..90 %
+        public string AreaPresets = "";          // "1920x1080;1280x720;..." (empty = defaults)
         public bool CheckUpdates = true;         // check GitHub for a newer release once a day
         public long LastUpdateCheck = 0;         // DateTime.UtcNow.Ticks of the last successful check
         public string LastNotifiedVersion = "";  // newest version already announced automatically
 
         /// <summary>Multiplier applied on top of the monitor DPI scale for the capture UI.</summary>
-        public float UiFactor { get { return UiSize == 1 ? 0.85f : 1f; } }
+        // Compact toolbars use the Figma "Size=XSm" components (20 px buttons, 16 px icons) — see CaptureForm.compact
         public Keys HotKey = Keys.PrintScreen;   // key
         public Keys HotMods = Keys.None;         // Control | Shift | Alt (Win is stored separately)
         public bool HotWin = false;
@@ -40,27 +40,123 @@ namespace Copixy
 
         // Drawing
         public string FontFamily = "Inter";
+        /// <summary>Fonts picked on the text toolbar, most recent first (comma-separated, up to 5).</summary>
+        public string RecentFonts = "";
         public int Thickness = 4;
         public int TextSize = 28;
         public int TextWeight = 600;
-        public int ColorArgb = unchecked((int)0xFFFF3B30);
+        public int ColorArgb = unchecked((int)0xFFFF2722);   // red, the first palette swatch
         public bool LineArrow = false;
         public bool Dashed = false;
         public int EraserSize = 24;
         public int CursorSize = 1;             // 0 S, 1 M, 2 L
+        public bool Filled;                    // rectangles and ellipses are solid
         public int Opacity = 100;              // 10..100 %
         public BlendMode Blend = BlendMode.Normal;
 
         // Magnifier (hold Z)
         public int ZoomFactor = 6;
         public int ZoomSize = 300;
+        /// <summary>Precision cursor: dashed guides and a 100×100 ×10 area at the cursor (hidden while the magnifier is on).</summary>
+        public bool Precision = true;
+        /// <summary>Pixel mesh in the Precision Area.</summary>
+        public bool PrecisionMesh = false;
+        /// <summary>Coordinates badge (x / y) at the top-left of the frame; click to type them.</summary>
+        public bool ShowCoords = true;
+        /// <summary>UI language: "" = as in Windows, or a code from <see cref="L.Codes"/>.</summary>
+        public string Language = "";
+
+        // Drawing tools on the main toolbar: their order, and which of them are always visible
+        // (the rest go under the chevron). Names of the Tool enum, comma-separated.
+        public const string DefaultToolOrder = "Line,Polyline,Pencil,Rect,Ellipse,Text,Cursor,Hand";
+        public string ToolOrder = DefaultToolOrder;
+        public string ToolsShown = "Line";
+        /// <summary>Nudge amount, px: Shift + arrow keys move (Ctrl: resize) the area by it; Shift + dragging a side resizes in steps of it.</summary>
+        public int Nudge = 10;
+
+        /// <summary>All drawing tools in the user's order (unknown names dropped, missing ones appended).</summary>
+        public List<Tool> OrderedTools()
+        {
+            var all = new List<Tool>();
+            foreach (var n in DefaultToolOrder.Split(',')) all.Add((Tool)Enum.Parse(typeof(Tool), n));
+            var res = new List<Tool>();
+            foreach (var n in (ToolOrder ?? "").Split(','))
+            {
+                Tool t;
+                if (TryTool(n, out t) && all.Contains(t) && !res.Contains(t)) res.Add(t);
+            }
+            foreach (var t in all) if (!res.Contains(t)) res.Add(t);
+            return res;
+        }
+
+        public bool IsToolShown(Tool t)
+        {
+            foreach (var n in (ToolsShown ?? "").Split(',')) { Tool x; if (TryTool(n, out x) && x == t) return true; }
+            return false;
+        }
+
+        static bool TryTool(string n, out Tool t)
+        {
+            t = Tool.None;
+            n = (n ?? "").Trim();
+            if (n.Length == 0) return false;
+            try { t = (Tool)Enum.Parse(typeof(Tool), n, true); return true; } catch { return false; }
+        }
 
         public Color DrawColor { get { return Color.FromArgb(ColorArgb); } set { ColorArgb = value.ToArgb(); } }
+
+        // ---------- portable mode ----------
+        // A file "portable.txt" next to Copixy.exe (the portable zip ships one) keeps the settings and the extracted fonts
+        // in a "Data" folder beside the exe instead of %APPDATA% / %LOCALAPPDATA%. If that folder can't be written
+        // (e.g. the exe sits in Program Files), Copixy falls back to the normal locations.
+
+        public const string PortableMarker = "portable.txt";
+        static bool? portable;
+        static string portableDir;
+
+        public static string ExeDir { get { return Path.GetDirectoryName(Application.ExecutablePath); } }
+
+        public static bool IsPortable
+        {
+            get
+            {
+                if (portable == null)
+                {
+                    portable = false;
+                    try
+                    {
+                        if (File.Exists(Path.Combine(ExeDir, PortableMarker)))
+                        {
+                            string d = Path.Combine(ExeDir, "Data");
+                            Directory.CreateDirectory(d);
+                            string probe = Path.Combine(d, ".write-test");
+                            File.WriteAllText(probe, "");
+                            File.Delete(probe);
+                            portableDir = d;
+                            portable = true;
+                        }
+                    }
+                    catch { portable = false; }
+                }
+                return portable.Value;
+            }
+        }
+
+        /// <summary>Folder for the extracted bundled fonts: Data\fonts when portable, else %LOCALAPPDATA%\Copixy\fonts.</summary>
+        public static string FontsDir
+        {
+            get
+            {
+                return IsPortable ? Path.Combine(portableDir, "fonts")
+                    : Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Copixy"), "fonts");
+            }
+        }
 
         public static string AppDataDir
         {
             get
             {
+                if (IsPortable) return portableDir;
                 string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
                 string d = Path.Combine(appData, "Copixy");
                 Directory.CreateDirectory(d);
@@ -101,11 +197,13 @@ namespace Copixy
             catch { return s; }
 
             s.AutoStart = B(d, "AutoStart", s.AutoStart);
-            s.StartInTray = B(d, "StartInTray", s.StartInTray);
-            s.ToolsInMenu = B(d, "ToolsInMenu", s.ToolsInMenu);
+            bool? reg = AutoStartRegistered();
+            if (reg != null) s.AutoStart = reg.Value;   // the registry wins: the installer can switch autostart on
             s.UiSize = Clamp(I(d, "UiSize", s.UiSize), 0, 1);
             s.CheckUpdates = B(d, "CheckUpdates", s.CheckUpdates);
-            s.ShowHint = B(d, "ShowHint", s.ShowHint);
+            s.Theme = Clamp(I(d, "Theme", s.Theme), 0, 2);
+            s.DimPercent = Clamp(I(d, "DimPercent", s.DimPercent), 0, 90) / 10 * 10;
+            { string v; if (d.TryGetValue("AreaPresets", out v)) s.AreaPresets = v; }
             { string v; long t; if (d.TryGetValue("LastUpdateCheck", out v) && long.TryParse(v, out t)) s.LastUpdateCheck = t; }
             { string v; if (d.TryGetValue("LastNotifiedVersion", out v)) s.LastNotifiedVersion = v; }
             s.HotKey = (Keys)I(d, "HotKey", (int)s.HotKey);
@@ -121,18 +219,31 @@ namespace Copixy
             s.AddTime = B(d, "AddTime", s.AddTime);
             s.Counter = Math.Max(1, I(d, "Counter", s.Counter));
             s.FontFamily = Str(d, "FontFamily", s.FontFamily);
+            s.RecentFonts = Str(d, "RecentFonts", s.RecentFonts);
             s.Thickness = Clamp(I(d, "Thickness", s.Thickness), 1, 40);
             s.TextSize = Clamp(I(d, "TextSize", s.TextSize), 8, 200);
             s.TextWeight = Clamp(I(d, "TextWeight", s.TextWeight), 300, 700);
             s.ColorArgb = I(d, "Color", s.ColorArgb);
+            int old = Array.IndexOf(Copixy.Theme.OldAccents, s.ColorArgb);
+            if (old >= 0) s.ColorArgb = Copixy.Theme.Accents[old].ToArgb();   // red, orange, yellow, blue, green, purple → the new ones
             s.LineArrow = B(d, "LineArrow", s.LineArrow);
             s.Dashed = B(d, "Dashed", s.Dashed);
             s.EraserSize = Clamp(I(d, "EraserSize", s.EraserSize), 4, 200);
             s.Opacity = Clamp(I(d, "Opacity", s.Opacity), 10, 100);
             s.CursorSize = Clamp(I(d, "CursorSize", s.CursorSize), 0, 2);
+            s.Filled = B(d, "Filled", s.Filled);
             try { s.Blend = (BlendMode)Enum.Parse(typeof(BlendMode), Str(d, "Blend", "Normal"), true); } catch { s.Blend = BlendMode.Normal; }
             s.ZoomFactor = Clamp(I(d, "ZoomFactor", s.ZoomFactor), 2, 16);
             s.ZoomSize = Clamp(I(d, "ZoomSize", s.ZoomSize), 100, 800);
+            s.Precision = B(d, "Precision", s.Precision);
+            s.PrecisionMesh = B(d, "PrecisionMesh", s.PrecisionMesh);
+            s.ShowCoords = B(d, "ShowCoords", s.ShowCoords);
+            string lang;
+            s.Language = d.TryGetValue("Language", out lang) ? lang.Trim() : "";
+            s.ToolOrder = Str(d, "ToolOrder", s.ToolOrder);
+            s.ToolsShown = Str(d, "ToolsShown", s.ToolsShown);
+            if (s.OrderedTools().FindIndex(s.IsToolShown) < 0) s.ToolsShown = "Line";   // at least one visible
+            s.Nudge = Clamp(I(d, "Nudge", s.Nudge), 1, 500);
             return s;
         }
 
@@ -140,11 +251,11 @@ namespace Copixy
         {
             var sb = new StringBuilder();
             sb.AppendLine("AutoStart=" + AutoStart);
-            sb.AppendLine("StartInTray=" + StartInTray);
-            sb.AppendLine("ToolsInMenu=" + ToolsInMenu);
             sb.AppendLine("UiSize=" + UiSize);
             sb.AppendLine("CheckUpdates=" + CheckUpdates);
-            sb.AppendLine("ShowHint=" + ShowHint);
+            sb.AppendLine("Theme=" + Theme);
+            sb.AppendLine("DimPercent=" + DimPercent);
+            sb.AppendLine("AreaPresets=" + AreaPresets);
             sb.AppendLine("LastUpdateCheck=" + LastUpdateCheck);
             sb.AppendLine("LastNotifiedVersion=" + LastNotifiedVersion);
             sb.AppendLine("HotKey=" + (int)HotKey);
@@ -160,6 +271,7 @@ namespace Copixy
             sb.AppendLine("AddTime=" + AddTime);
             sb.AppendLine("Counter=" + Counter);
             sb.AppendLine("FontFamily=" + FontFamily);
+            sb.AppendLine("RecentFonts=" + RecentFonts);
             sb.AppendLine("Thickness=" + Thickness);
             sb.AppendLine("TextSize=" + TextSize);
             sb.AppendLine("TextWeight=" + TextWeight);
@@ -169,9 +281,17 @@ namespace Copixy
             sb.AppendLine("EraserSize=" + EraserSize);
             sb.AppendLine("Opacity=" + Opacity);
             sb.AppendLine("CursorSize=" + CursorSize);
+            sb.AppendLine("Filled=" + Filled);
             sb.AppendLine("Blend=" + Blend);
             sb.AppendLine("ZoomFactor=" + ZoomFactor);
             sb.AppendLine("ZoomSize=" + ZoomSize);
+            sb.AppendLine("Precision=" + Precision);
+            sb.AppendLine("PrecisionMesh=" + PrecisionMesh);
+            sb.AppendLine("ShowCoords=" + ShowCoords);
+            sb.AppendLine("Language=" + Language);
+            sb.AppendLine("ToolOrder=" + ToolOrder);
+            sb.AppendLine("ToolsShown=" + ToolsShown);
+            sb.AppendLine("Nudge=" + Nudge);
             try { File.WriteAllText(FilePath, sb.ToString(), Encoding.UTF8); } catch { }
         }
 
@@ -254,6 +374,17 @@ namespace Copixy
         // ---------- autostart ----------
 
         const string RunKey = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+        /// <summary>True / false when the Run key could be read; null when the registry is not accessible.</summary>
+        public static bool? AutoStartRegistered()
+        {
+            try
+            {
+                using (var k = Registry.CurrentUser.OpenSubKey(RunKey, false))
+                    return k != null && k.GetValue("Copixy") != null;
+            }
+            catch { return null; }
+        }
 
         public static void ApplyAutoStart(bool enable)
         {

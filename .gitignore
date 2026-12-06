@@ -2,6 +2,7 @@
 *.exe
 *.pdb
 *.rsp
+dist/
 
 # Old icon backups
 resources/icons/_Backup/
@@ -17,3 +18,6 @@ Thumbs.db
 
 # Local working folder (screenshots, drafts, notes) — not part of the repo
 _work/
+
+# Backups of previous versions — local only
+_backup/

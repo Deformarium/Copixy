@@ -5,7 +5,7 @@ using System.Drawing.Drawing2D;
 
 namespace Copixy
 {
-    enum Tool { None, Line, Pencil, Rect, Ellipse, Text, Cursor, Hand, Eraser }
+    enum Tool { None, Line, Polyline, Pencil, Rect, Ellipse, Text, Cursor, Hand, Eraser }
 
     abstract class Shape
     {
@@ -82,6 +82,41 @@ namespace Copixy
         }
     }
 
+    /// <summary>Broken line: click adds a vertex, the last segment follows the mouse, right-click ends.</summary>
+    class PolylineShape : Shape
+    {
+        public readonly List<PointF> Points = new List<PointF>();
+        public bool Dashed, Arrow;
+
+        public override RectangleF Extent(Graphics g)
+        {
+            if (Points.Count == 0) return RectangleF.Empty;
+            float l = Points[0].X, t = Points[0].Y, r = l, b = t;
+            foreach (var p in Points) { l = Math.Min(l, p.X); t = Math.Min(t, p.Y); r = Math.Max(r, p.X); b = Math.Max(b, p.Y); }
+            return Grow(RectangleF.FromLTRB(l, t, r, b), Math.Max(12f, Width * 3.6f) + Width + 4);
+        }
+
+        public override void Draw(Graphics g)
+        {
+            if (Points.Count < 2) return;
+            var pts = new List<PointF>(Points);
+            using (var p = MakePen())
+            {
+                if (Dashed) { p.DashCap = DashCap.Round; p.DashPattern = new float[] { 2f, 2.2f }; }
+                if (Arrow)
+                {
+                    // the last segment ends in an arrowhead, like the Line tool
+                    var last = new LineShape { A = pts[pts.Count - 2], B = pts[pts.Count - 1], Arrow = true, Dashed = Dashed, Color = Color, Width = Width };
+                    pts.RemoveAt(pts.Count - 1);
+                    if (pts.Count >= 2) g.DrawLines(p, pts.ToArray());
+                    last.Draw(g);
+                    return;
+                }
+                g.DrawLines(p, pts.ToArray());
+            }
+        }
+    }
+
     class PencilShape : Shape
     {
         public readonly List<PointF> Points = new List<PointF>();
@@ -149,11 +184,12 @@ namespace Copixy
     /// <summary>Cursor image placed on the screenshot. Stays an object: it can be moved and deleted.</summary>
     class StampShape : Shape
     {
-        // [style][size]: 0 = arrow, 1 = hand with a pointing finger; sizes 24 / 40 / 64 px
+        // [style][size]: 0 = arrow, 1 = hand with a pointing finger; sizes 24 / 40 / 64 px.
+        // Figma renders of "Cursor-Icons" / "Hand-Icons", sizes Md, Lg, xLg: white body, black outline.
         public static readonly string[][] Names =
         {
-            new[] { "Cursor-Sm", "Cursor-Md", "Cursor-Lg" },
-            new[] { "Cursor-Hand-24", "Cursor-Hand-40", "Cursor-Hand-64" },
+            new[] { "cursor_Md@1", "cursor_Lg@1", "cursor_xLg@1" },
+            new[] { "hand_Md@1", "hand_Lg@1", "hand_xLg@1" },
         };
         public static string NameOf(int style, int size)
         {
@@ -178,24 +214,24 @@ namespace Copixy
             {
                 var b = Image;
                 if (b == null) return Point.Empty;
-                if (Style == 0) return new Point(b.Width / 8, b.Height / 8);
                 Point p;
-                if (!tips.TryGetValue(b, out p)) { p = FindTip(b); tips[b] = p; }
+                if (!tips.TryGetValue(b, out p)) { p = FindTip(b, Style == 0); tips[b] = p; }
                 return p;
             }
         }
 
         static readonly System.Collections.Generic.Dictionary<Bitmap, Point> tips = new System.Collections.Generic.Dictionary<Bitmap, Point>();
 
-        // Topmost opaque row of the image, middle of its run = the fingertip.
-        static Point FindTip(Bitmap b)
+        // Topmost opaque row of the image: its left end is the arrow tip, the middle of its run is the fingertip.
+        // The row belongs to the black outline, so the tip itself is one pixel further in.
+        static Point FindTip(Bitmap b, bool arrow)
         {
             for (int y = 0; y < b.Height; y++)
             {
                 int x0 = -1, x1 = -1;
                 for (int x = 0; x < b.Width; x++)
                     if (b.GetPixel(x, y).A > 128) { if (x0 < 0) x0 = x; x1 = x; }
-                if (x0 >= 0) return new Point((x0 + x1 + 1) / 2, y);
+                if (x0 >= 0) return arrow ? new Point(x0 + 1, y + 1) : new Point((x0 + x1 + 1) / 2, y + 1);
             }
             return new Point(b.Width / 2, 0);
         }
@@ -219,6 +255,7 @@ namespace Copixy
         public RectangleF R;
         public bool Ellipse;
         public bool Dashed;
+        public bool Filled;     // solid shape: no outline, dashes or thickness
 
         public bool IsEmpty { get { return R.Width < 1 && R.Height < 1; } }
 
@@ -227,6 +264,17 @@ namespace Copixy
         public override void Draw(Graphics g)
         {
             if (IsEmpty) return;
+            if (Filled)
+            {
+                using (var b = new SolidBrush(Color))
+                {
+                    var sm = g.SmoothingMode;
+                    if (Ellipse) { g.SmoothingMode = SmoothingMode.AntiAlias; g.FillEllipse(b, R); }
+                    else g.FillRectangle(b, R);
+                    g.SmoothingMode = sm;
+                }
+                return;
+            }
             using (var p = MakePen())
             {
                 p.LineJoin = LineJoin.Miter;
@@ -248,6 +296,9 @@ namespace Copixy
         public string Family;
         public float Size;
         public int Weight;
+        /// <summary>Caret position while editing (-1 = end of the text).</summary>
+        public int CaretAt = -1;
+        public int CaretIndex { get { return CaretAt < 0 || CaretAt > Text.Length ? Text.Length : CaretAt; } }
 
         static StringFormat fmt;
         public static StringFormat Format
@@ -322,14 +373,20 @@ namespace Copixy
             g.PixelOffsetMode = oldPo;
         }
 
-        /// <summary>Position and height of the caret at the end of the text.</summary>
+        /// <summary>Position and height of the caret (at CaretIndex).</summary>
         public RectangleF Caret(Graphics g)
         {
             float lh = LineHeight(g);
-            string[] lines = Text.Split('\n');
+            string before = Text.Substring(0, CaretIndex);
+            string[] lines = before.Split('\n');
             string last = lines[lines.Length - 1];
-            float w = last.Length == 0 ? 0 : g.MeasureString(last, Font, PointF.Empty, Format).Width;
+            float w = TextWidth(g, last);
             return new RectangleF(Pos.X + w + 1, Pos.Y + (lines.Length - 1) * lh, Math.Max(1.5f, Size / 14f), lh);
+        }
+
+        public float TextWidth(Graphics g, string s)
+        {
+            return string.IsNullOrEmpty(s) ? 0 : g.MeasureString(s, Font, PointF.Empty, Format).Width;
         }
 
         public RectangleF Bounds(Graphics g)

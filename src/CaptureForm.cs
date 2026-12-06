@@ -51,20 +51,27 @@ namespace Copixy
 
         // ---- toolbar ----
         float scale = 1f;
+        /// <summary>Compact toolbars: Figma "Size=Sm" components (28 px buttons, 20 px icons), no scaling.</summary>
+        bool compact;
         Rectangle tbMain, tbProp;
         bool tbAbove, tbInside, propOpen;
         int rowH;
 
-        enum Kind { Icon, Field, Label, Swatch, CurColor, Value, Weight, Sep, TextButton, CursorSize, ToolMenu }
+        enum Kind { Icon, ToolMain, SmallIcon, Field, Times, Chevron, Swatch, Value, Mode, Sep, TextButton, CursorSize }
 
         class Item
         {
-            public string Id, Icon, Tip, Text;
+            public string Id, Icon, Tip, Text, Group;
             public Kind Kind;
             public int Row;
             public Rectangle R;
             public Color Swatch;
+            public float Gap;       // design px before the item
+            public int GapPx;
+            public bool Toggle;     // has a Selected state (tools, options) instead of Pressed
         }
+
+        Item pressedItem;
 
         readonly List<Item> items = new List<Item>();
         Item hover;
@@ -75,28 +82,21 @@ namespace Copixy
         // ---- tools menu (chevron) ----
         bool spaceHeld;           // Space held: temporary frame-move mode
         Point spaceLast;
-        bool toolsMenuOpen;
-        Rectangle menuRect;
-        int menuHover = -1;
         Tool lastDrawTool = Tool.Line;
-        bool hoverChevron;                 // mouse is over the chevron part of the tools button
         bool toolsPress;                   // tools button pressed and not yet released
         readonly Timer longPress = new Timer { Interval = 420 };
-
-        int ChevronW { get { return Sc(18); } }
-
-        Rectangle ChevronRect(Item it) { return new Rectangle(it.R.Right - ChevronW, it.R.Y, ChevronW, it.R.Height); }
 
         struct MenuEntry { public Tool T; public string Icon, Name, Key; }
         static readonly MenuEntry[] DrawTools =
         {
             new MenuEntry { T = Tool.Line,    Icon = "line",      Name = "Line",      Key = "L" },
+            new MenuEntry { T = Tool.Polyline, Icon = "polyline", Name = "Polyline",  Key = "N" },
             new MenuEntry { T = Tool.Pencil,  Icon = "pencil",    Name = "Pencil",    Key = "P" },
             new MenuEntry { T = Tool.Rect,    Icon = "square",    Name = "Rectangle", Key = "R" },
             new MenuEntry { T = Tool.Ellipse, Icon = "circle",    Name = "Ellipse",   Key = "O" },
             new MenuEntry { T = Tool.Text,    Icon = "type",      Name = "Text",      Key = "T" },
-            new MenuEntry { T = Tool.Cursor,  Icon = "Cursor-Lg", Name = "Cursor",    Key = "C" },
-            new MenuEntry { T = Tool.Hand,    Icon = "Cursor-Hand-64", Name = "Hand", Key = "H" },
+            new MenuEntry { T = Tool.Cursor,  Icon = "cursor", Name = "Cursor",    Key = "C" },
+            new MenuEntry { T = Tool.Hand,    Icon = "hand", Name = "Hand", Key = "H" },
         };
 
         static int DrawToolIndex(Tool t)
@@ -105,7 +105,36 @@ namespace Copixy
             return -1;
         }
 
-        string focusField;        // "w" | "h" | null
+        static MenuEntry EntryOf(Tool t) { return DrawTools[DrawToolIndex(t)]; }
+
+        /// <summary>Drawing tools hidden under the chevron (Settings → Tools), in the user's order.</summary>
+        /// <summary>
+        /// A tool picked from the chevron menu (or by its key) takes the place of the last visible tool, next to the
+        /// chevron, until another menu tool is picked or the replaced tool is chosen again.
+        /// </summary>
+        Tool slotTool = Tool.None;
+
+        /// <summary>Tools on the toolbar: the visible ones (Settings → Tools), the last one replaced by slotTool.</summary>
+        List<Tool> BarTools()
+        {
+            var bar = S.OrderedTools().FindAll(S.IsToolShown);
+            if (slotTool != Tool.None && !bar.Contains(slotTool) && bar.Count > 0) bar[bar.Count - 1] = slotTool;
+            return bar;
+        }
+
+        /// <summary>Drawing tools in the chevron menu: all the others, in the user's order.</summary>
+        List<Tool> HiddenTools() { var bar = BarTools(); return S.OrderedTools().FindAll(t => !bar.Contains(t)); }
+
+        /// <summary>The tool the tools button shows and picks on click: the current or last used hidden tool.</summary>
+        Tool ToolsButtonTool()
+        {
+            var hidden = HiddenTools();
+            if (hidden.Contains(tool)) return tool;
+            if (hidden.Contains(lastDrawTool)) return lastDrawTool;
+            return hidden.Count > 0 ? hidden[0] : Tool.Line;
+        }
+
+        string focusField;        // "w" | "h" | "x" | "y" | null
         string fieldText = "";
         bool fieldFresh;
 
@@ -117,27 +146,45 @@ namespace Copixy
         /// <summary>The magnifier is visible when enabled and the mouse is not over the toolbar/menu (a normal cursor is needed there).</summary>
         bool LoupeVisible
         {
-            get { return ZoomActive && !OnToolbar(lastMouse) && !(toolsMenuOpen && menuRect.Contains(lastMouse)); }
+            get { return ZoomActive && !OnToolbar(lastMouse) && !(popup != null && popup.R.Contains(lastMouse)); }
         }
         int LoupeD { get { return Math.Max(S.ZoomSize, Sc(S.ZoomSize)) / 2 * 2; } }
 
-        Rectangle hintRect;
+        // ---- precision cursor (Settings: on / off) ----
+        // While an area is being selected: dashed guides through the cursor and a 100×100 ×10 Precision Area
+        // next to it, with the hex color under the cursor (X copies it). With an area: the Precision Area only
+        // over the frame edges and handles (and while resizing).
+        // The magnifier wins on screen: while it is on (button or held Z) the precision cursor is hidden.
+        const int PrecZoom = 10;
+        DateTime precCopiedUntil;
+        string precCopiedHex;
+        Timer precTimer;
+
+        bool GuidesVisible
+        {
+            get { return S.Precision && !ZoomActive && shot != null && (!hasSel || drag == DragMode.Create) && editing == null; }
+        }
+
+        bool PrecisionVisible
+        {
+            get
+            {
+                if (!S.Precision || ZoomActive || shot == null || popup != null || focusField != null || editing != null) return false;
+                if (!hasSel || drag == DragMode.Create || drag == DragMode.Resize) return true;
+                return drag == DragMode.None && !OnToolbar(lastMouse) && HitHandle(lastMouse) >= 0;
+            }
+        }
+
         Rectangle badgeRect;
 
-        static readonly Color Accent = Color.FromArgb(255, 92, 110, 255);
-        static readonly Color PanelBg = Color.FromArgb(250, 30, 30, 35);
-        static readonly Color[] Palette =
-        {
-            Color.FromArgb(0xFF, 0x3B, 0x30), Color.FromArgb(0xFF, 0x95, 0x00), Color.FromArgb(0xFF, 0xCC, 0x00),
-            Color.FromArgb(0x34, 0xC7, 0x59), Color.FromArgb(0x0A, 0x84, 0xFF), Color.FromArgb(0xAF, 0x52, 0xDE),
-            Color.FromArgb(0xFF, 0xFF, 0xFF), Color.FromArgb(0x11, 0x11, 0x11)
-        };
+        Color Accent { get { return theme.Selected; } }
         static int[] customColors;
 
         public CaptureForm(Settings settings, Bitmap screenshot, Rectangle virtualScreen,
                            Action<IWin32Window> openSettings, Action<string> onSaved)
         {
             S = settings;
+            theme = Theme.For(S.Theme);
             shot = screenshot;
             vs = virtualScreen;
             this.openSettings = openSettings;
@@ -161,7 +208,9 @@ namespace Copixy
                 g.CompositingMode = CompositingMode.SourceCopy;
                 g.DrawImageUnscaled(shot, 0, 0);
                 g.CompositingMode = CompositingMode.SourceOver;
-                using (var b = new SolidBrush(Color.FromArgb(120, 0, 0, 0))) g.FillRectangle(b, 0, 0, dim.Width, dim.Height);
+                int alpha = Settings.Clamp(S.DimPercent, 0, 90) * 255 / 100;
+                if (alpha > 0)
+                    using (var b = new SolidBrush(Color.FromArgb(alpha, 0, 0, 0))) g.FillRectangle(b, 0, 0, dim.Width, dim.Height);
             }
 
             EraserShape.Source = new TextureBrush(shot) { WrapMode = WrapMode.Clamp };
@@ -178,8 +227,8 @@ namespace Copixy
             tipTimer.Tick += delegate { tipTimer.Stop(); if (hover != null && hover.Tip != null) { tipShow = true; Redraw(); } };
 
             Point c = Cursor.Position;
-            scale = Native.ScaleAt(c) * S.UiFactor;
-            UpdateHint(new Point(c.X - vs.X, c.Y - vs.Y));
+            scale = Native.ScaleAt(c);
+            compact = S.UiSize == 1;
         }
 
         protected override CreateParams CreateParams
@@ -195,6 +244,9 @@ namespace Copixy
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
+            // the coordinates follow the cursor from the start, before the first mouse move
+            var cp = PointToClient(Cursor.Position);
+            if (ClientRectangle.Contains(cp)) { lastMouse = cp; if (CoordsVisible) RefreshCoords(); }
             Activate();
             Native.SetForegroundWindow(Handle);
             Focus();
@@ -270,21 +322,132 @@ namespace Copixy
 
                 DrawEraserCursor(g);
                 DrawFrame(g);
+                // UI chrome: whole-number edges must land between pixels (see Theme.Fill)
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;   // measurements match Theme.UiText
                 if (drag == DragMode.Create || drag == DragMode.Resize) DrawBadge(g);
                 if (drag != DragMode.Create && drag != DragMode.Resize) DrawToolbar(g);
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SystemDefault;
+                g.PixelOffsetMode = PixelOffsetMode.Default;
             }
-            else if (drag == DragMode.None)
+            if (CoordsVisible)
             {
-                DrawHint(g);
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                DrawCoords(g);
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.SystemDefault;
+                g.PixelOffsetMode = PixelOffsetMode.Default;
             }
             DrawLoupe(g);
+            DrawPrecision(g);
+        }
+
+        // ---------- coordinates (Figma component "coordinates") ----------
+        // Before the area exists and while it is being drawn: the cursor position, in the top-left corner of the
+        // monitor. With an area: its top-left corner, just above the frame (inside it when there is no room) —
+        // click x or y to type a new position. Screen coordinates (0, 0 = top-left of the primary monitor).
+
+        Rectangle coordX, coordY, coordDrawn;
+        string coordHot;
+
+        bool CoordsVisible { get { return S.ShowCoords && shot != null && !ZoomActive; } }
+        bool CoordsOfCursor { get { return !hasSel || sel.Width <= 0 || sel.Height <= 0; } }
+        bool CoordsEditable { get { return CoordsVisible && hasSel && !CoordsOfCursor && drag == DragMode.None && editing == null; } }
+
+        Point CoordValue { get { return CoordsOfCursor ? new Point(lastMouse.X + vs.X, lastMouse.Y + vs.Y) : new Point(sel.X + vs.X, sel.Y + vs.Y); } }
+
+        void LayoutCoords()
+        {
+            if (!CoordsVisible) { coordX = coordY = Rectangle.Empty; return; }
+            var v = CoordValue;
+            var f = UiFont(Ds.SmText);
+            string xs = focusField == "x" ? fieldText : v.X.ToString(), ys = focusField == "y" ? fieldText : v.Y.ToString();
+            int lw, xw, yw;
+            using (var g = CreateGraphics())
+            {
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                lw = (int)Math.Ceiling(g.MeasureString("x:", f, PointF.Empty, StringFormat.GenericTypographic).Width);
+                xw = (int)Math.Ceiling(g.MeasureString(xs.Length > 0 ? xs : "0", f, PointF.Empty, StringFormat.GenericTypographic).Width);
+                yw = (int)Math.Ceiling(g.MeasureString(ys.Length > 0 ? ys : "0", f, PointF.Empty, StringFormat.GenericTypographic).Width);
+            }
+            int h = Sc(20), pad = Sc(4), gap = Sc(2);
+            int wx = pad + lw + gap + Math.Max(xw, Sc(20)) + pad + Sc(focusField == "x" ? 2 : 0);
+            int wy = pad + lw + gap + Math.Max(yw, Sc(20)) + pad + Sc(focusField == "y" ? 2 : 0);
+            int x, y;
+            if (CoordsOfCursor)
+            {
+                // up and to the left of the cursor (frame "Initial coordinates"); flipped near the monitor edges
+                var mon = Screen.FromPoint(new Point(lastMouse.X + vs.X, lastMouse.Y + vs.Y)).Bounds;
+                mon.Offset(-vs.X, -vs.Y);
+                int tw = wx + Sc(4) + wy;
+                x = lastMouse.X - Sc(8) - tw; y = lastMouse.Y - Sc(10) - h;
+                if (x < mon.Left + Sc(2)) x = lastMouse.X + Sc(16);
+                if (y < mon.Top + Sc(2)) y = lastMouse.Y + Sc(24);
+            }
+            else
+            {
+                var mon = Screen.FromPoint(new Point(sel.X + vs.X, sel.Y + vs.Y)).Bounds;
+                mon.Offset(-vs.X, -vs.Y);
+                x = sel.Left; y = sel.Top - Sc(6) - h;
+                if (y < mon.Top + Sc(2)) { x = sel.Left + Sc(12); y = sel.Top + Sc(9); }   // no room above: inside the frame
+                x = Math.Max(mon.Left + Sc(2), Math.Min(x, mon.Right - wx - wy - Sc(4) - Sc(2)));
+            }
+            coordX = new Rectangle(x, y, wx, h);
+            coordY = new Rectangle(x + wx + Sc(4), y, wy, h);
+        }
+
+        /// <summary>Repaints the old and the new place of the coordinates.</summary>
+        void RefreshCoords()
+        {
+            LayoutCoords();
+            var nb = coordX.IsEmpty ? Rectangle.Empty : Rectangle.Inflate(Rectangle.Union(coordX, coordY), Sc(12), Sc(12));
+            if (!coordDrawn.IsEmpty) Invalidate(coordDrawn);
+            if (!nb.IsEmpty) Invalidate(nb);
+            coordDrawn = nb;
+        }
+
+        void DrawCoords(Graphics g)
+        {
+            LayoutCoords();
+            if (coordX.IsEmpty) return;
+            var v = CoordValue;
+            DrawCoordBox(g, coordX, "x:", v.X, "x");
+            DrawCoordBox(g, coordY, "y:", v.Y, "y");
+        }
+
+        void DrawCoordBox(Graphics g, Rectangle r, string label, int value, string id)
+        {
+            bool focused = focusField == id, hot = coordHot == id && CoordsEditable;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            Theme.DropShadow(g, r, Sc(4), Color.FromArgb(38, 0, 0, 0), 2 * scale, 6 * scale);   // 0 / 2, blur 6, 15 %
+            Theme.Fill(g, r, Sc(4), focused || hot ? theme.CoordBgHover : theme.CoordBg);
+            if (focused) Theme.StrokeCenter(g, r, Sc(4), theme.Primary, Theme.Px(2, scale));
+            else Theme.StrokeOutside(g, r, Sc(4), hot ? theme.CoordBorderHover : theme.CoordBorder, Theme.Px(1, scale));
+            var f = UiFont(Ds.SmText);
+            float lw = g.MeasureString(label, f, PointF.Empty, StringFormat.GenericTypographic).Width;
+            int tx = r.X + Sc(4), vx = tx + (int)Math.Ceiling(lw) + Sc(2);
+            DrawText(g, label, f, theme.TextPrimary, new Rectangle(tx, r.Y, vx - tx, r.Height), StringAlignment.Near);
+            string t = focused ? fieldText : value.ToString();
+            var vr = new Rectangle(vx, r.Y, r.Right - vx, r.Height);
+            if (focused && fieldFresh && t.Length > 0)
+            {
+                var sz = g.MeasureString(t, f, PointF.Empty, StringFormat.GenericTypographic);
+                using (var b = new SolidBrush(theme.TextSelect)) g.FillRectangle(b, vx - Sc(1), r.Y + Sc(3), sz.Width + Sc(2), r.Height - Sc(6));
+            }
+            DrawText(g, t, f, theme.TextPrimary, vr, StringAlignment.Near);
+            if (focused && !fieldFresh)
+            {
+                float tw = t.Length > 0 ? g.MeasureString(t, f, PointF.Empty, StringFormat.GenericTypographic).Width : 0;
+                using (var b = new SolidBrush(theme.TextPrimary))
+                    g.FillRectangle(b, (int)Math.Round(vx + tw + Sc(1)), r.Y + Sc(4), (int)Theme.Px(1, scale), r.Height - Sc(8));
+            }
         }
 
         Rectangle LoupeRect(Point p)
         {
             int d = LoupeD, extra = Sc(72);
-            int w = Math.Max(d + 12, Sc(300));
-            return new Rectangle(p.X - w / 2, p.Y - d / 2 - 6 - extra, w, d + 12 + extra * 2);
+            int w = Math.Max(d + Sc(40), Sc(300));   // + outline and drop shadow
+            return new Rectangle(p.X - w / 2, p.Y - d / 2 - Sc(20) - extra, w, d + Sc(40) + extra * 2);
         }
 
         /// <summary>Shows/hides the system cursor depending on whether the magnifier is visible.</summary>
@@ -303,6 +466,7 @@ namespace Copixy
             zoomKey = on;
             SyncLoupe();
             Invalidate(LoupeRect(lastMouse));
+            if (S.Precision) InvalidatePrecision(lastMouse);   // precision cursor hides / returns
         }
 
         void SetZoomSticky(bool on)
@@ -311,6 +475,7 @@ namespace Copixy
             zoomSticky = on;
             SyncLoupe();
             Invalidate(LoupeRect(lastMouse));
+            if (S.Precision) InvalidatePrecision(lastMouse);
             Redraw(true);
         }
 
@@ -325,12 +490,13 @@ namespace Copixy
             int sx0 = m.X - n / 2, sy0 = m.Y - n / 2;
             int dx0 = m.X - (n / 2) * Z - Z / 2, dy0 = m.Y - (n / 2) * Z - Z / 2;
             var circle = new Rectangle(m.X - D / 2, m.Y - D / 2, D, D);
+            // the same frame as the Precision Area (Figma "Precision cursor Zoomed Area UI"): drop shadow 0/3 blur 10
+            // black 17 %, then 1 px white and 1 px black 50 % outside — fixed colors, the same in both themes
+            Theme.DropShadow(g, Rectangle.Inflate(circle, 2, 2), 0, Color.FromArgb(43, 0, 0, 0), 3 * scale, 10 * scale);
 
             var state = g.Save();
-            using (var clip = new GraphicsPath())
             {
-                clip.AddEllipse(circle);
-                g.SetClip(clip);
+                g.SetClip(circle, CombineMode.Intersect);
                 g.SmoothingMode = SmoothingMode.None;
                 g.FillRectangle(Brushes.Black, circle);
 
@@ -368,24 +534,23 @@ namespace Copixy
                     using (var p = new Pen(Accent, 2f)) g.DrawRectangle(p, ms.X, ms.Y, ms.Width - 1, ms.Height - 1);
                 }
 
-                // crosshair and the pixel under the cursor
+                // crosshair through the pixel under the cursor (gaps around that pixel)
                 var cp = new Rectangle(m.X - Z / 2, m.Y - Z / 2, Z, Z);
-                using (var p = new Pen(Color.FromArgb(110, 255, 255, 255), 1f))
+                using (var p = new Pen(Color.FromArgb(70, 255, 255, 255), 1f))
                 {
                     g.DrawLine(p, circle.Left, m.Y, cp.Left - 3, m.Y);
                     g.DrawLine(p, cp.Right + 2, m.Y, circle.Right, m.Y);
                     g.DrawLine(p, m.X, circle.Top, m.X, cp.Top - 3);
                     g.DrawLine(p, m.X, cp.Bottom + 2, m.X, circle.Bottom);
                 }
-                using (var pb = new Pen(Color.Black, 1f)) g.DrawRectangle(pb, cp.X - 2, cp.Y - 2, cp.Width + 3, cp.Height + 3);
-                using (var pw = new Pen(Color.White, 1f)) g.DrawRectangle(pw, cp.X - 1, cp.Y - 1, cp.Width + 1, cp.Height + 1);
             }
             g.Restore(state);
 
-            // outline
+            // outline, pixel-exact: 1 px white, then 1 px black 50 % outside
+            g.SmoothingMode = SmoothingMode.None;
+            using (var pw = new Pen(Color.White, 1f)) g.DrawRectangle(pw, circle.X - 1, circle.Y - 1, circle.Width + 1, circle.Height + 1);
+            using (var pk = new Pen(Color.FromArgb(128, 0, 0, 0), 1f)) g.DrawRectangle(pk, circle.X - 2, circle.Y - 2, circle.Width + 3, circle.Height + 3);
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var p = new Pen(Color.FromArgb(160, 0, 0, 0), 4f)) g.DrawEllipse(p, circle);
-            using (var p = new Pen(Color.White, 2f)) g.DrawEllipse(p, circle);
 
             // label
             string label = (hasSel && (drag == DragMode.Create || drag == DragMode.Resize))
@@ -394,24 +559,316 @@ namespace Copixy
             int lw = (int)g.MeasureString(label, UiFont(12)).Width + Sc(18), lh = Sc(22);
             var lr = new Rectangle(m.X - lw / 2, circle.Bottom + Sc(8), lw, lh);
             if (lr.Bottom > ClientSize.Height) lr.Y = circle.Top - Sc(8) - lh;
-            using (var path = RoundRect(lr, lh / 2))
-            using (var b = new SolidBrush(Color.FromArgb(235, 25, 25, 30)))
-                g.FillPath(b, path);
-            DrawText(g, label, UiFont(12), Color.White, lr, StringAlignment.Center);
+            Theme.Fill(g, lr, lh / 2f, theme.TextPrimary);
+            DrawText(g, label, UiFont(12), theme.SurfaceHigh, lr, StringAlignment.Center);
 
             // hint above the magnifier (only in the button-enabled mode)
             if (zoomSticky)
             {
-                const string hint = "Right-click to exit magnifier";
+                string hint = L.T("Right-click to exit magnifier");
                 int hw = (int)g.MeasureString(hint, UiFont(11.5f)).Width + Sc(20), hh = Sc(22);
                 var hr = new Rectangle(m.X - hw / 2, circle.Top - Sc(8) - hh, hw, hh);
                 if (lr.Bottom <= circle.Top) hr.Y = lr.Top - Sc(6) - hh;          // label is already above — go above it
                 if (hr.Top < 0) hr.Y = Math.Max(lr.Bottom, circle.Bottom) + Sc(6); // no room above — go below
-                using (var path = RoundRect(hr, hh / 2))
-                using (var b = new SolidBrush(Color.FromArgb(225, 92, 110, 255)))
-                    g.FillPath(b, path);
+                Theme.Fill(g, hr, hh / 2f, theme.Primary);
                 DrawText(g, hint, UiFont(11.5f), Color.White, hr, StringAlignment.Center);
             }
+        }
+
+        // ---------- precision cursor ----------
+
+        Rectangle MonitorAt(Point p)
+        {
+            Rectangle mon = Screen.FromPoint(new Point(p.X + vs.X, p.Y + vs.Y)).Bounds;
+            mon.Offset(-vs.X, -vs.Y);
+            return mon;
+        }
+
+        /// <summary>
+        /// Side of the Precision Area: an odd number of whole ×10 pixels, so the focus pixel sits exactly in the
+        /// middle (Figma "Initial zoom": 11 pixels = 110 px, + 1 px white + 1 px black outside = 112 / 114).
+        /// On high-DPI screens the largest odd count that fits Sc(110).
+        /// </summary>
+        int PrecSide
+        {
+            get
+            {
+                int n = Math.Max(1, Sc(110) / PrecZoom);
+                if (n % 2 == 0) n--;
+                return n * PrecZoom;
+            }
+        }
+
+        /// <summary>The hex label (and X to copy) only before an area exists: afterwards it has no use.</summary>
+        bool PrecLabelVisible { get { return !hasSel; } }
+
+        /// <summary>
+        /// The Precision Area next to the cursor, on the outer side of the frame edge it shows: right of a right
+        /// edge, above a top edge, diagonally out of a corner (centred on the cursor along a side). Without an area:
+        /// down-right of the cursor with the hex label under it. Mirrored to the other side near the monitor edges.
+        /// </summary>
+        Rectangle PrecAreaRect(Point m)
+        {
+            Rectangle mon = MonitorAt(m);
+            bool ax, ay, inside; int dx, dy;
+            PrecFocus(m, out ax, out ay, out inside, out dx, out dy);
+            int a = PrecSide, off = Sc(16), labelH = PrecLabelVisible ? Sc(28) + Sc(6) : 0, pad = Sc(4);
+            // Anchor: on an edge the square is tied to the edge, not to the cursor, on the edge's axis — over a
+            // vertical edge it follows the cursor only vertically, over a horizontal one only horizontally, over a
+            // corner it stands still (until the edge moves or the cursor leaves the corner). The extra handle
+            // tolerance keeps it clear of a cursor that is a few pixels off the edge.
+            int bx = m.X, by = m.Y;
+            bool onEdge = hasSel && sel.Width > 0 && sel.Height > 0
+                && (drag == DragMode.Resize || drag == DragMode.Create || (drag == DragMode.None && HitHandle(m) >= 0));
+            if (onEdge)
+            {
+                int tol = Math.Max(5, Sc(7));
+                if (ax) { bx = dx > 0 ? sel.Right : sel.Left; }
+                if (ay) { by = dy > 0 ? sel.Bottom : sel.Top; }
+                off += tol;
+            }
+            int x = dx > 0 ? bx + off : dx < 0 ? bx - off - a : bx - a / 2;
+            int y = dy > 0 ? by + off : dy < 0 ? by - off - a - labelH : by - (a + labelH) / 2;
+            if (dx > 0 && x + a > mon.Right - pad) x = bx - off - a;
+            else if (dx < 0 && x < mon.Left + pad) x = bx + off;
+            if (dy > 0 && y + a + labelH > mon.Bottom - pad) y = by - off - a - labelH;
+            else if (dy < 0 && y < mon.Top + pad) y = by + off;
+            x = Math.Max(mon.Left + pad, Math.Min(mon.Right - pad - a, x));
+            y = Math.Max(mon.Top + pad, Math.Min(mon.Bottom - pad - a - labelH, y));
+            return new Rectangle(x, y, a, a);
+        }
+
+        /// <summary>
+        /// The screen pixel shown in the centre of the Precision Area. Without an area: the cursor pixel (both axes).
+        /// Over a frame edge / handle, while resizing and while creating: the edge pixel (the last pixel inside the
+        /// area) on the edge's axis — so small idle cursor moves across the edge change nothing, and the picture moves
+        /// only along the frame (or with the edge while it is dragged) — always together with the square itself,
+        /// which follows the cursor along the edge. ax / ay: axes locked to an edge (they get the centre line pair);
+        /// inside: lines only inside the area (corners); dx / dy: the outer side of the edge (−1, 0, 1).
+        /// </summary>
+        Point PrecFocus(Point m, out bool ax, out bool ay, out bool inside, out int dx, out int dy)
+        {
+            ax = ay = true; inside = false; dx = dy = 1;
+            if (!hasSel || sel.Width <= 0 || sel.Height <= 0) return m;
+            int h = drag == DragMode.Resize ? handle : drag == DragMode.Create ? 0 : HitHandle(m);
+            if (h < 0) return m;
+            bool cx = h != 1 && h != 5, cy = h != 3 && h != 7;   // which axes the edge / corner fixes
+            int fx, fy;
+            dx = dy = 0;
+            if (cx)
+            {
+                bool left = Math.Abs(m.X - sel.Left) <= Math.Abs(m.X - sel.Right);
+                fx = left ? sel.Left : sel.Right - 1; dx = left ? -1 : 1;
+            }
+            else fx = Math.Max(sel.Left, Math.Min(sel.Right - 1, m.X));
+            if (cy)
+            {
+                bool top = Math.Abs(m.Y - sel.Top) <= Math.Abs(m.Y - sel.Bottom);
+                fy = top ? sel.Top : sel.Bottom - 1; dy = top ? -1 : 1;
+            }
+            else fy = Math.Max(sel.Top, Math.Min(sel.Bottom - 1, m.Y));
+            ax = cx; ay = cy; inside = cx && cy;
+            return new Point(fx, fy);
+        }
+
+        Point PrecFocus(out bool ax, out bool ay, out bool inside)
+        {
+            int dx, dy;
+            return PrecFocus(lastMouse, out ax, out ay, out inside, out dx, out dy);
+        }
+
+        Rectangle precDrawn;   // where the Precision Area (+ label) was painted last
+
+        string PrecLabel(Color c)
+        {
+            string hex = HexOf(c);
+            return DateTime.Now < precCopiedUntil ? L.T("Copied") + " " + precCopiedHex : hex;
+        }
+
+        Rectangle PrecLabelRect(Rectangle area, string text, Graphics g)
+        {
+            int w = (int)Math.Ceiling(g.MeasureString(text, UiFont(Z(Ds.MdText, Ds.SmText)), PointF.Empty, TextShape.Format).Width);
+            int kw = DateTime.Now < precCopiedUntil ? 0 : (int)Math.Ceiling(g.MeasureString("X", LabelFont(12), PointF.Empty, TextShape.Format).Width) + Sc(10) + Sc(8);
+            w += Sc(8) + Sc(12) + Sc(6) + kw + Sc(10);
+            return new Rectangle(area.X, area.Bottom + Sc(6), Math.Max(w, Sc(60)), Sc(28));
+        }
+
+        static string HexOf(Color c) { return "#" + c.R.ToString("X2") + c.G.ToString("X2") + c.B.ToString("X2"); }
+
+        /// <summary>Color of the screen pixel under the cursor (with the drawings, if it is inside the area).</summary>
+        Color ColorAt(Point m)
+        {
+            if (shot == null || m.X < 0 || m.Y < 0 || m.X >= shot.Width || m.Y >= shot.Height) return Color.Black;
+            Bitmap src = hasSel && sel.Contains(m) ? Display : shot;
+            return Color.FromArgb(255, src.GetPixel(m.X, m.Y));
+        }
+
+        void InvalidatePrecision(Point m)
+        {
+            Rectangle mon = MonitorAt(m);
+            Invalidate(new Rectangle(m.X - 1, mon.Top, 3, mon.Height));
+            Invalidate(new Rectangle(mon.Left, m.Y - 1, mon.Width, 3));
+            var a = PrecAreaRect(m);
+            int sh = Sc(24);
+            Invalidate(Rectangle.Inflate(Rectangle.FromLTRB(a.Left, a.Top, a.Right + Sc(140), a.Bottom + Sc(34)), sh, sh));
+            if (!precDrawn.IsEmpty) Invalidate(precDrawn);
+        }
+
+        void CopyPrecisionColor()
+        {
+            bool ax, ay, inside;
+            string hex = HexOf(ColorAt(PrecFocus(out ax, out ay, out inside)));
+            try { Clipboard.SetText(hex); } catch { return; }
+            precCopiedHex = hex;
+            precCopiedUntil = DateTime.Now.AddMilliseconds(1400);
+            if (precTimer == null)
+            {
+                precTimer = new Timer { Interval = 1450 };
+                precTimer.Tick += delegate { precTimer.Stop(); InvalidatePrecision(lastMouse); };
+            }
+            precTimer.Stop();
+            precTimer.Start();
+            InvalidatePrecision(lastMouse);
+        }
+
+        /// <summary>The visible screen fragment (dim outside the area, drawings inside), n×n pixels from (sx0, sy0), 1:1.</summary>
+        Bitmap ComposeTile(int sx0, int sy0, int n)
+        {
+            var tile = new Bitmap(n, n, PixelFormat.Format32bppPArgb);
+            var src = Rectangle.Intersect(new Rectangle(sx0, sy0, n, n), new Rectangle(0, 0, shot.Width, shot.Height));
+            using (var tg = Graphics.FromImage(tile))
+            {
+                tg.Clear(Color.Black);
+                if (src.IsEmpty) return tile;
+                tg.CompositingMode = CompositingMode.SourceCopy;
+                tg.DrawImage(hasSel ? dim : shot, new Rectangle(src.X - sx0, src.Y - sy0, src.Width, src.Height), src, GraphicsUnit.Pixel);
+                if (hasSel)
+                {
+                    var si = Rectangle.Intersect(src, sel);
+                    if (!si.IsEmpty)
+                        tg.DrawImage(Display, new Rectangle(si.X - sx0, si.Y - sy0, si.Width, si.Height), si, GraphicsUnit.Pixel);
+                }
+            }
+            return tile;
+        }
+
+        void DrawPrecision(Graphics g)
+        {
+            if (!S.Precision || shot == null) return;
+            Point m = lastMouse;
+            var oldPo = g.PixelOffsetMode;
+            var oldSm = g.SmoothingMode;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+
+            g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+            if (PrecisionVisible)
+            {
+                var a = PrecAreaRect(m);
+                int Z = PrecZoom;
+                bool ax, ay, inside;
+                Point f = PrecFocus(out ax, out ay, out inside);
+                int n = a.Width / Z + 3;
+                if (n % 2 == 0) n++;
+                int sx0 = f.X - n / 2, sy0 = f.Y - n / 2;
+                int acx = a.X + a.Width / 2, acy = a.Y + a.Height / 2;
+                int dx0 = acx - Z / 2 - (n / 2) * Z, dy0 = acy - Z / 2 - (n / 2) * Z;
+
+                // Figma "Precision cursor Zoomed Area UI" (Initial zoom): square 100×100, then 1 px white and 1 px black 50 %
+                // outside, drop shadow 0/3 blur 10 black 17 % — fixed colors, the same in both themes
+                var frame = Rectangle.Inflate(a, 2, 2);
+                Theme.DropShadow(g, frame, 0, Color.FromArgb(43, 0, 0, 0), 3 * scale, 10 * scale);
+                var state = g.Save();
+                g.SetClip(a, CombineMode.Intersect);
+                g.SmoothingMode = SmoothingMode.None;
+                g.InterpolationMode = InterpolationMode.NearestNeighbor;
+                using (var tile = ComposeTile(sx0, sy0, n))
+                    g.DrawImage(tile, new Rectangle(dx0, dy0, n * Z, n * Z), new Rectangle(0, 0, n, n), GraphicsUnit.Pixel);
+
+                // pixel mesh (Settings): 1 px lines between the magnified pixels
+                if (S.PrecisionMesh)
+                    using (var pm = new Pen(Color.FromArgb(56, 128, 128, 128), 1f))
+                        for (int k = 0; k <= n; k++)
+                        {
+                            int gx = dx0 + k * Z, gy = dy0 + k * Z;
+                            if (gx >= a.Left && gx < a.Right) g.DrawLine(pm, gx, a.Top, gx, a.Bottom - 1);
+                            if (gy >= a.Top && gy < a.Bottom) g.DrawLine(pm, a.Left, gy, a.Right - 1, gy);
+                        }
+
+                // the focus pixel (the cursor pixel, or the frame's edge pixel under the cursor) sits in the centre:
+                // a pair of 1 px lines along each locked axis — white, with black 2-2 dashes on top
+                var cp = new Rectangle(acx - Z / 2, acy - Z / 2, Z, Z);
+                Rectangle ms = Rectangle.Empty;
+                if (hasSel && sel.Width > 0 && sel.Height > 0)
+                    ms = new Rectangle(dx0 + (sel.X - sx0) * Z, dy0 + (sel.Y - sy0) * Z, sel.Width * Z, sel.Height * Z);
+                var lineClip = inside && !ms.IsEmpty ? Rectangle.Intersect(a, ms) : a;
+                using (var pw = new Pen(Color.White, 1f))
+                using (var pb = new Pen(Color.Black, 1f) { DashPattern = new float[] { 2, 2 } })
+                {
+                    if (ax)
+                        foreach (int x in new[] { cp.Left, cp.Right - 1 })
+                        {
+                            g.DrawLine(pw, x, lineClip.Top, x, lineClip.Bottom - 1);
+                            g.DrawLine(pb, x, lineClip.Top, x, lineClip.Bottom - 1);
+                        }
+                    if (ay)
+                        foreach (int y in new[] { cp.Top, cp.Bottom - 1 })
+                        {
+                            g.DrawLine(pw, lineClip.Left, y, lineClip.Right - 1, y);
+                            g.DrawLine(pb, lineClip.Left, y, lineClip.Right - 1, y);
+                        }
+                }
+
+                // the frame edges, magnified: 1 px on the inner side of the border between the pixels
+                if (!ms.IsEmpty)
+                    using (var p = new Pen(Accent, 1f)) g.DrawRectangle(p, ms.X, ms.Y, ms.Width - 1, ms.Height - 1);
+                g.Restore(state);
+                g.SmoothingMode = SmoothingMode.None;
+                using (var pw = new Pen(Color.White, 1f)) g.DrawRectangle(pw, a.X - 1, a.Y - 1, a.Width + 1, a.Height + 1);
+                using (var pk = new Pen(Color.FromArgb(128, 0, 0, 0), 1f)) g.DrawRectangle(pk, a.X - 2, a.Y - 2, a.Width + 3, a.Height + 3);
+
+                precDrawn = Rectangle.Inflate(frame, Sc(14), Sc(14));
+                // hex label: [● #RRGGBB  X] — only before the area exists
+                if (PrecLabelVisible)
+                {
+                    Color c = ColorAt(f);
+                    string text = PrecLabel(c);
+                    var lr = PrecLabelRect(a, text, g);
+                    g.SmoothingMode = SmoothingMode.AntiAlias;
+                    theme.Panel(g, lr, Sc(6), scale, 4);
+                    float d = Sc(12);
+                    var dot = new RectangleF(lr.X + Sc(8), lr.Y + (lr.Height - d) / 2f, d, d);
+                    using (var b = new SolidBrush(c)) g.FillEllipse(b, dot);
+                    using (var p = new Pen(Color.FromArgb(60, 0, 0, 0), Theme.Px(1, scale))) g.DrawEllipse(p, RectangleF.Inflate(dot, -0.5f, -0.5f));
+                    int tx = (int)dot.Right + Sc(6);
+                    var tr = new Rectangle(tx, lr.Y, lr.Right - tx, lr.Height);
+                    DrawText(g, text, UiFont(compact ? Ds.SmText : Ds.MdText), theme.TextPrimary, tr, StringAlignment.Near);
+                    if (DateTime.Now >= precCopiedUntil)
+                    {
+                        // key cap "X"
+                        int kw = (int)Math.Ceiling(g.MeasureString("X", LabelFont(12), PointF.Empty, TextShape.Format).Width) + Sc(10);
+                        var kr = new Rectangle(lr.Right - Sc(6) - kw, lr.Y + Sc(5), kw, lr.Height - Sc(10));
+                        Theme.Fill(g, kr, Sc(4), theme.SurfaceSunken);
+                        DrawText(g, "X", LabelFont(12), theme.TextSecondary, kr, StringAlignment.Center);
+                    }
+                    precDrawn = Rectangle.Union(precDrawn, Rectangle.Inflate(lr, Sc(24), Sc(24)));
+                }
+            }
+            // dashed guides (drawn last) through the cursor pixel, across the monitor (black and white dashes: visible on any background)
+            if (GuidesVisible)
+            {
+                Rectangle mon = MonitorAt(m);
+                g.SmoothingMode = SmoothingMode.None;
+                using (var pw = new Pen(Color.FromArgb(220, 255, 255, 255), 1f) { DashPattern = new float[] { 4, 4 } })
+                using (var pb = new Pen(Color.FromArgb(220, 0, 0, 0), 1f) { DashPattern = new float[] { 4, 4 }, DashOffset = 4 })
+                {
+                    float x = m.X + 0.5f, y = m.Y + 0.5f;
+                    g.DrawLine(pw, x, mon.Top, x, mon.Bottom); g.DrawLine(pb, x, mon.Top, x, mon.Bottom);
+                    g.DrawLine(pw, mon.Left, y, mon.Right, y); g.DrawLine(pb, mon.Left, y, mon.Right, y);
+                }
+            }
+
+            g.PixelOffsetMode = oldPo;
+            g.SmoothingMode = oldSm;
         }
 
         /// <summary>Preview of the shape being drawn (respecting opacity and blend mode).</summary>
@@ -429,7 +886,8 @@ namespace Copixy
                     tg.PixelOffsetMode = PixelOffsetMode.Half;
                     tg.DrawImage(Display, new Rectangle(0, 0, b.Width, b.Height), b, GraphicsUnit.Pixel);
                 }
-                Compositor.Apply(tile, b.Location, s, shot);
+                // asObject: the text being typed is an object too — without it Apply skips text and nothing is drawn
+                Compositor.Apply(tile, b.Location, s, shot, true);
                 var im = g.InterpolationMode; var po = g.PixelOffsetMode;
                 g.InterpolationMode = InterpolationMode.NearestNeighbor;
                 g.PixelOffsetMode = PixelOffsetMode.Half;
@@ -684,311 +1142,286 @@ namespace Copixy
         void DrawBadge(Graphics g)
         {
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var path = RoundRect(badgeRect, badgeRect.Height / 2))
-            using (var b = new SolidBrush(Color.FromArgb(235, 25, 25, 30)))
-                g.FillPath(b, path);
-            DrawText(g, sel.Width + " × " + sel.Height, UiFont(12), Color.White, badgeRect, StringAlignment.Center);
+            theme.Panel(g, badgeRect, Sc(6), scale, 3);
+            DrawText(g, sel.Width + " × " + sel.Height, UiFont(13), theme.TextPrimary, badgeRect, StringAlignment.Center);
         }
 
-        void DrawHint(Graphics g)
-        {
-            if (hintRect.IsEmpty) return;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            using (var path = RoundRect(hintRect, Sc(10)))
-            using (var b = new SolidBrush(PanelBg))
-            using (var p = new Pen(Color.FromArgb(30, 255, 255, 255)))
-            {
-                g.FillPath(b, path);
-                g.DrawPath(p, path);
-            }
-            var r1 = new Rectangle(hintRect.X, hintRect.Y + Sc(12), hintRect.Width, Sc(22));
-            var r2 = new Rectangle(hintRect.X, r1.Bottom + Sc(4), hintRect.Width, Sc(18));
-            DrawText(g, "Select an area", UiFont(15, 600), Color.White, r1, StringAlignment.Center);
-            DrawText(g, HintLine, UiFont(12), Color.FromArgb(170, 170, 180), r2, StringAlignment.Center);
-        }
+        // ---------- toolbar (Deformarium design system: "Copixy UI" in Figma) ----------
+        //
+        // Metrics in design px (×scale): bars are 40 high (padding 4, gap 4), buttons 32 with a 24 px glyph,
+        // radius 6 for buttons and 8 for bars, menus with Shadow/400, bars with Shadow/300.
 
-        const string HintLine = "Shift — square  ·  Alt — from center  ·  Hold Z — magnifier  ·  Click — full screen  ·  Esc — exit";
-
-        void UpdateHint(Point p)
-        {
-            if (!S.ShowHint) { if (!hintRect.IsEmpty) { hintRect = Rectangle.Empty; Redraw(); } return; }
-            var scr = Screen.FromPoint(new Point(p.X + vs.X, p.Y + vs.Y));
-            Rectangle mon = scr.Bounds;
-            mon.Offset(-vs.X, -vs.Y);
-            int w = Sc(560), h = Sc(70);
-            using (var g = CreateGraphics())
-                w = (int)Math.Max(w, g.MeasureString(HintLine, UiFont(12)).Width + Sc(48));
-            var r = new Rectangle(mon.X + (mon.Width - w) / 2, mon.Y + (mon.Height - h) / 2, w, h);
-            if (r != hintRect) { hintRect = r; Redraw(); }
-        }
-
-        // ---------- toolbar ----------
+        Theme theme;
 
         void DrawToolbar(Graphics g)
         {
             if (tbMain.IsEmpty) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
-            DrawPanel(g, tbMain);
-            if (ShowProp) DrawPanel(g, tbProp);
+            theme.Panel(g, tbMain, Sc(8), scale, 3);
+            if (ShowProp && !tbProp.IsEmpty) theme.Panel(g, tbProp, Sc(8), scale, 3);
+            DrawGroups(g);
             foreach (var it in items) DrawItem(g, it);
-            DrawToolsMenu(g);
-            if (tipShow && hover != null && !tipRect.IsEmpty && !toolsMenuOpen)
+            DrawPopup(g);
+            if (tipShow && hover != null && !tipRect.IsEmpty && popup == null)
             {
-                using (var path = RoundRect(tipRect, Sc(6)))
-                using (var b = new SolidBrush(Color.FromArgb(245, 12, 12, 14)))
-                    g.FillPath(b, path);
-                DrawText(g, hover.Tip, UiFont(12), Color.White, tipRect, StringAlignment.Center);
+                Theme.Fill(g, tipRect, Sc(6), theme.TextPrimary);
+                var lines = hover.Tip.Split('\n');
+                for (int i = 0; i < lines.Length; i++)
+                    DrawText(g, lines[i], UiFont(12), theme.SurfaceHigh,
+                        new Rectangle(tipRect.X, tipRect.Y + Sc(4) + i * Sc(16), tipRect.Width, Sc(16)), StringAlignment.Center);
             }
         }
 
-        int MenuRowH { get { return Sc(34); } }
-
-        Rectangle MenuRowRect(int i)
+        /// <summary>Sunken containers (thickness, opacity, sizes): from 4 px before the first item to 2 px after the last.</summary>
+        void DrawGroups(Graphics g)
         {
-            int pad = Sc(5);
-            return new Rectangle(menuRect.X + pad, menuRect.Y + pad + i * MenuRowH, menuRect.Width - pad * 2, MenuRowH);
-        }
-
-        void DrawToolsMenu(Graphics g)
-        {
-            if (!toolsMenuOpen || menuRect.IsEmpty) return;
-            DrawPanel(g, menuRect);
-            int isz = IconPx;
-            for (int i = 0; i < DrawTools.Length; i++)
+            for (int i = 0; i < items.Count; i++)
             {
-                var m = DrawTools[i];
-                var r = MenuRowRect(i);
-                var bg = Rectangle.Inflate(r, 0, -Sc(1));
-                if (tool == m.T) FillRound(g, bg, Sc(6), Accent);
-                else if (menuHover == i) FillRound(g, bg, Sc(6), Color.FromArgb(34, 255, 255, 255));
-                var img = Res.IconSized(m.Icon, isz);
-                if (img != null) g.DrawImageUnscaled(img, r.X + Sc(8) + (isz - img.Width) / 2, r.Y + (r.Height - img.Height) / 2);
-                var tr = new Rectangle(r.X + Sc(8) + isz + Sc(10), r.Y, r.Width - isz - Sc(40), r.Height);
-                DrawText(g, m.Name, UiFont(13), Color.White, tr, StringAlignment.Near);
-                var kr = new Rectangle(r.Right - Sc(30), r.Y, Sc(22), r.Height);
-                DrawText(g, m.Key, UiFont(12), Color.FromArgb(150, 150, 160), kr, StringAlignment.Center);
+                var a = items[i];
+                if (a.Group == null || (i > 0 && items[i - 1].Group == a.Group)) continue;
+                int j = i;
+                while (j + 1 < items.Count && items[j + 1].Group == a.Group) j++;
+                var r = Rectangle.FromLTRB(a.R.Left - Sc(4), a.R.Top, items[j].R.Right + Sc(Z(0, 2)), a.R.Bottom);   // Figma: right padding 0 (Md) / 2 (Sm)
+                Theme.Fill(g, r, Sc(6), theme.SurfaceSunken);
             }
         }
 
-        void LayoutToolsMenu()
+        // ---- states ----
+        enum St { Idle, Hover, Pressed, Selected, Disabled }
+
+        St StateOf(Item it, bool toggle)
         {
-            menuRect = Rectangle.Empty;
-            if (!toolsMenuOpen) return;
-            Item btn = items.Find(q => q.Id == "tools");
-            if (btn == null) { toolsMenuOpen = false; return; }
-            int pad = Sc(5);
-            int w = Sc(190), h = DrawTools.Length * MenuRowH + pad * 2;
-            var mon = Screen.FromPoint(new Point(btn.R.X + vs.X, btn.R.Y + vs.Y)).Bounds;
-            mon.Offset(-vs.X, -vs.Y);
-            int x = Math.Max(mon.Left + 2, Math.Min(btn.R.X - pad, mon.Right - w - 2));
-            int below = tbMain.Bottom + Sc(6), above = tbMain.Top - Sc(6) - h;
-            // open away from the frame if there is room
-            int y;
-            if (!tbAbove && !tbInside && below + h <= mon.Bottom) y = below;
-            else if (above >= mon.Top) y = above;
-            else y = Math.Min(below, mon.Bottom - h - 2);
-            menuRect = new Rectangle(x, y, w, h);
+            bool enabled = IsEnabled(it.Id);
+            if (!enabled) return St.Disabled;
+            if (toggle && IsActive(it.Id)) return St.Selected;
+            if (pressedItem == it && hover == it) return St.Pressed;
+            if (popup != null && popup.Anchor == it) return St.Pressed;
+            if (hover == it && drag == DragMode.None) return St.Hover;
+            return St.Idle;
         }
 
-        void SetMenuOpen(bool open)
+        /// <summary>Icon button: Idle / Hover / Pressed / Selected (blue, gradient border) / Disabled.</summary>
+        void DrawIconButton(Graphics g, Rectangle r, string glyph, St st, float glyphPx)
         {
-            if (toolsMenuOpen == open) return;
-            toolsMenuOpen = open;
-            menuHover = -1;
-            tipShow = false;
-            Redraw(true);
+            Color fg = theme.Icon;
+            switch (st)
+            {
+                case St.Hover: Theme.Fill(g, r, BtnR, theme.IconBgHover); fg = theme.IconHover; break;
+                case St.Pressed: Theme.Fill(g, r, BtnR, theme.IconBgPressed); fg = theme.IconPressed; break;
+                case St.Selected:
+                    Theme.Fill(g, r, BtnR, theme.Selected);
+                {
+                    float bw = Theme.Px(1, scale);
+                    using (var lg = new LinearGradientBrush(r, theme.SelBorder1, theme.SelBorder2, LinearGradientMode.Vertical))
+                    using (var pen = new Pen(lg, bw))
+                        Theme.DrawStroke(g, RectangleF.Inflate(r, -bw / 2f, -bw / 2f), Math.Max(0, BtnR - bw / 2f), pen);
+                }
+                    fg = theme.IconSelected;
+                    break;
+                case St.Disabled: fg = theme.IconDisabled; break;
+            }
+            if (glyph != null) Glyphs.Draw(g, Gx(glyph), r, glyphPx, fg);
         }
 
-        void DrawPanel(Graphics g, Rectangle r)
-        {
-            int rad = Sc(9);
-            for (int i = 3; i >= 1; i--)
-            {
-                var sr = r;
-                sr.Inflate(Sc(i * 1.5f), Sc(i * 1.5f));
-                sr.Offset(0, Sc(2));
-                using (var path = RoundRect(sr, rad + Sc(i * 1.5f)))
-                using (var b = new SolidBrush(Color.FromArgb(22, 0, 0, 0)))
-                    g.FillPath(b, path);
-            }
-            using (var path = RoundRect(r, rad))
-            using (var b = new SolidBrush(PanelBg))
-            using (var p = new Pen(Color.FromArgb(30, 255, 255, 255)))
-            {
-                g.FillPath(b, path);
-                g.DrawPath(p, path);
-            }
-        }
+        float G24 { get { return 24 * scale; } }
+        float G20 { get { return 20 * scale; } }
+
+        // Toolbar metrics: Md (normal) or Sm (compact) components, in design px
+        float Z(float normal, float sm) { return compact ? sm : normal; }
+        /// <summary>Toolbar / menu icon: Md 24 px glyph, or the Sm 20 px artwork in compact mode.</summary>
+        float GIcon { get { return Z(24, 20) * scale; } }
+        /// <summary>Chevron glyph: Sm 20 px (Md), or xSm 16 px (compact).</summary>
+        float GChev { get { return Z(20, 16) * scale; } }
+        string Chev { get { return compact ? "chevron.xs" : "chevron"; } }
+        string Gx(string glyph) { return Glyphs.Size(glyph, compact); }
+        /// <summary>Corner radius of buttons: 6 (Md) or 4 (Sm).</summary>
+        int BtnR { get { return Sc(Z(6, 4)); } }
+        /// <summary>Body text: Lato Regular 14 (Md) / 13 (Sm).</summary>
+        Font BodyFont { get { return UiFont(Z(Ds.MdText, Ds.SmText)); } }
 
         void DrawItem(Graphics g, Item it)
         {
             Rectangle r = it.R;
-            bool isHover = hover == it && drag == DragMode.None;
             switch (it.Kind)
             {
                 case Kind.Sep:
-                    using (var p = new Pen(Color.FromArgb(45, 255, 255, 255), Math.Max(1f, scale)))
-                        g.DrawLine(p, r.X + r.Width / 2, r.Y + r.Height / 5, r.X + r.Width / 2, r.Bottom - r.Height / 5);
+                {
+                    int h = Sc(22), w = Math.Max(1, (int)Math.Round(scale));
+                    using (var b = new SolidBrush(theme.Divider2))
+                        g.FillRectangle(b, r.X + (r.Width - w) / 2, r.Y + (r.Height - h) / 2, w, h);
                     break;
-
-                case Kind.Label:
-                    DrawText(g, it.Text, UiFont(12), Color.FromArgb(160, 160, 170), r, StringAlignment.Center);
-                    break;
+                }
 
                 case Kind.Icon:
+                    DrawIconButton(g, r, it.Icon, StateOf(it, it.Toggle), GIcon);
+                    break;
+
+                case Kind.ToolMain:
                 {
-                    bool active = IsActive(it.Id);
-                    bool enabled = IsEnabled(it.Id);
-                    var bg = Rectangle.Inflate(r, -Sc(2), -Sc(2));
-                    if (active) FillRound(g, bg, Sc(6), Accent);
-                    else if (isHover && enabled) FillRound(g, bg, Sc(6), Color.FromArgb(34, 255, 255, 255));
-                    int isz = IconPx;
-                    var img = Res.IconSized(it.Icon, isz);
-                    if (img != null)
+                    var shown = ToolsButtonTool();
+                    var st = HiddenTools().Contains(tool) ? St.Selected : StateOf(it, false);
+                    DrawIconButton(g, r, ToolGlyph(shown), st, GIcon);
+                    break;
+                }
+
+                case Kind.SmallIcon:
+                    if (it.Icon == "fontsize")   // Md 24 / Sm 20, each from its own glyph
+                        Glyphs.Draw(g, compact ? "fontsize.sm" : "fontsize", r, Sc(Z(24, 20)), IsEnabled(it.Id) ? theme.IconSubtle : theme.IconDisabled);
+                    else
+                        Glyphs.Draw(g, Glyphs.Size(it.Icon, true), r, G20, IsEnabled(it.Id) ? theme.IconSubtle : theme.IconDisabled);
+                    break;
+
+                case Kind.Times:
+                    Glyphs.Draw(g, "times", r, 16 * scale, theme.TextPrimary);
+                    break;
+
+                case Kind.Chevron:
+                {
+                    var st = StateOf(it, false);
+                    if (it.Id == "toolsChev" && HiddenTools().Contains(tool))
                     {
-                        var ir = new Rectangle(r.X + (r.Width - img.Width) / 2, r.Y + (r.Height - img.Height) / 2, img.Width, img.Height);
-                        if (enabled) g.DrawImageUnscaled(img, ir.X, ir.Y);
-                        else
-                        {
-                            using (var ia = new ImageAttributes())
-                            {
-                                var cm = new ColorMatrix { Matrix33 = 0.3f };
-                                ia.SetColorMatrix(cm);
-                                g.DrawImage(img, ir, 0, 0, img.Width, img.Height, GraphicsUnit.Pixel, ia);
-                            }
-                        }
+                        // a tool from the chevron menu is active
+                        Theme.Fill(g, r, BtnR, theme.Selected);
+                        Glyphs.Draw(g, Chev, r, GChev, theme.IconSelected);
+                        break;
                     }
+                    if (st == St.Hover) Theme.Fill(g, r, BtnR, theme.IconBgHover);
+                    else if (st == St.Pressed) Theme.Fill(g, r, BtnR, theme.IconBgPressed);
+                    Glyphs.Draw(g, Chev, r, GChev, st == St.Disabled ? theme.IconDisabled : theme.IconSubtle);
                     break;
                 }
 
                 case Kind.Field:
                 {
                     bool focused = focusField == it.Id;
-                    var fr = Rectangle.Inflate(r, -Sc(2), -Sc(4));
-                    FillRound(g, fr, Sc(5), focused ? Color.FromArgb(255, 20, 20, 24) : Color.FromArgb(255, 48, 48, 56));
-                    if (focused)
-                        using (var path = RoundRect(fr, Sc(5)))
-                        using (var p = new Pen(Accent, Math.Max(1.5f, scale * 1.5f)))
-                            g.DrawPath(p, path);
-                    else if (isHover)
-                        using (var path = RoundRect(fr, Sc(5)))
-                        using (var p = new Pen(Color.FromArgb(70, 255, 255, 255)))
-                            g.DrawPath(p, path);
+                    theme.FieldSurface(g, r, BtnR, scale, focused ? Theme.FieldState.Active : hover == it ? Theme.FieldState.Hover : Theme.FieldState.Idle);
                     string t = focused ? fieldText : (it.Id == "w" ? sel.Width : sel.Height).ToString();
-                    if (focused && fieldFresh)
+                    var tr = new Rectangle(r.X + Sc(8), r.Y, r.Width - Sc(16), r.Height);
+                    var f = BodyFont;
+                    if (focused && fieldFresh && fieldText.Length > 0)
                     {
-                        // selected text highlight
-                        var sz = g.MeasureString(fieldText, UiFont(12.5f));
-                        var hr = new RectangleF(fr.X + (fr.Width - sz.Width) / 2, fr.Y + Sc(4), sz.Width, fr.Height - Sc(8));
-                        using (var b = new SolidBrush(Color.FromArgb(120, Accent))) g.FillRectangle(b, hr);
-                        t = fieldText;
+                        var sz = g.MeasureString(fieldText, f, PointF.Empty, TextShape.Format);
+                        using (var b = new SolidBrush(theme.TextSelect))
+                            g.FillRectangle(b, tr.X - Sc(1), r.Y + Sc(6), sz.Width + Sc(2), r.Height - Sc(12));
                     }
-                    DrawText(g, t, UiFont(12.5f), Color.White, fr, StringAlignment.Center);
+                    DrawText(g, t, f, theme.TextPrimary, tr, StringAlignment.Near);
                     if (focused && !fieldFresh)
                     {
-                        float tw = t.Length > 0 ? g.MeasureString(t, UiFont(12.5f), PointF.Empty, TextShape.Format).Width : 0;
-                        float cx = fr.X + fr.Width / 2f + tw / 2f + Sc(1);
-                        using (var p = new Pen(Color.White, Math.Max(1f, scale)))
-                            g.DrawLine(p, cx, fr.Y + Sc(6), cx, fr.Bottom - Sc(6));
+                        float tw = t.Length > 0 ? g.MeasureString(t, f, PointF.Empty, TextShape.Format).Width : 0;
+                        int cw = (int)Theme.Px(1, scale), cx = (int)Math.Round(tr.X + tw + Sc(1));
+                        using (var b = new SolidBrush(theme.TextPrimary))
+                            g.FillRectangle(b, cx, r.Y + Sc(Z(7, 6)), cw, r.Height - Sc(Z(14, 12)));
                     }
                     break;
                 }
 
                 case Kind.Swatch:
                 {
-                    if (isHover) FillRound(g, Rectangle.Inflate(r, -Sc(2), -Sc(2)), Sc(6), Color.FromArgb(34, 255, 255, 255));
-                    int d = Sc(18);
-                    var cr = new Rectangle(r.X + (r.Width - d) / 2, r.Y + (r.Height - d) / 2, d, d);
-                    bool selected = S.DrawColor.ToArgb() == it.Swatch.ToArgb();
-                    if (selected)
-                    {
-                        var rr = Rectangle.Inflate(cr, Sc(3), Sc(3));
-                        using (var p = new Pen(Color.White, Math.Max(1.5f, scale * 1.5f))) g.DrawEllipse(p, rr);
-                    }
-                    using (var b = new SolidBrush(it.Swatch)) g.FillEllipse(b, cr);
-                    using (var p = new Pen(Color.FromArgb(70, 255, 255, 255))) g.DrawEllipse(p, cr);
-                    break;
-                }
-
-                case Kind.CurColor:
-                {
-                    var bg = Rectangle.Inflate(r, -Sc(2), -Sc(2));
-                    if (propOpen && tool == Tool.None) FillRound(g, bg, Sc(6), Color.FromArgb(60, 255, 255, 255));
-                    else if (isHover) FillRound(g, bg, Sc(6), Color.FromArgb(34, 255, 255, 255));
-                    int d = Sc(18);
-                    var cr = new Rectangle(r.X + (r.Width - d) / 2, r.Y + (r.Height - d) / 2, d, d);
-                    using (var b = new SolidBrush(S.DrawColor)) g.FillEllipse(b, cr);
-                    using (var p = new Pen(Color.FromArgb(230, 255, 255, 255), Math.Max(1.5f, scale * 1.5f))) g.DrawEllipse(p, cr);
+                    var st = StateOf(it, false);
+                    int sw = Sc(Z(32, 28));
+                    var b28 = new Rectangle(r.X + (r.Width - sw) / 2, r.Y + (r.Height - sw) / 2, sw, sw);
+                    Color c = it.Id == "cur" ? S.DrawColor : it.Swatch;
+                    bool selected = it.Id != "cur" && S.DrawColor.ToArgb() == it.Swatch.ToArgb();
+                    DrawSwatch(g, b28, c, st == St.Hover ? 1 : st == St.Pressed ? 2 : 0, selected);
                     break;
                 }
 
                 case Kind.Value:
-                    DrawText(g, it.Id == "op" ? S.Opacity + " %" : (it.Id == "size" ? S.TextSize : it.Id == "er" ? S.EraserSize : S.Thickness) + " px", UiFont(12.5f, 600), Color.White, r, StringAlignment.Center);
-                    break;
-
-                case Kind.TextButton:
                 {
-                    bool en = IsEnabled(it.Id);
-                    var bg = Rectangle.Inflate(r, -Sc(2), -Sc(5));
-                    FillRound(g, bg, Sc(6), isHover && en ? Color.FromArgb(70, 255, 255, 255) : Color.FromArgb(34, 255, 255, 255));
-                    if (it.Id == "blend")
+                    string unit = it.Id == "op" ? "%" : "px";
+                    bool focused = focusField == it.Id;
+                    string num = focused ? fieldText : ValueOf(it.Id).ToString();
+                    string v = num + unit;
+                    var f = BodyFont;
+                    if (focused)
                     {
-                        var tr = new Rectangle(r.X + Sc(4), r.Y, r.Width - Sc(20), r.Height);
-                        DrawText(g, Compositor.Name(S.Blend), UiFont(12.5f, 600), Color.White, tr, StringAlignment.Center);
-                        int cx = r.Right - Sc(13), cy = r.Y + r.Height / 2;
-                        using (var p = new Pen(Color.FromArgb(200, 255, 255, 255), Math.Max(1.5f, scale * 1.5f)) { StartCap = LineCap.Round, EndCap = LineCap.Round })
-                            g.DrawLines(p, new[] { new Point(cx - Sc(4), cy - Sc(2)), new Point(cx, cy + Sc(2)), new Point(cx + Sc(4), cy - Sc(2)) });
+                        // typing: the number is selected at first, then a caret after the typed digits
+                        float full = g.MeasureString(v, f, PointF.Empty, TextShape.Format).Width;
+                        float nw = num.Length > 0 ? g.MeasureString(num, f, PointF.Empty, TextShape.Format).Width : 0;
+                        float x0 = r.X + (r.Width - full) / 2f;
+                        if (fieldFresh && num.Length > 0)
+                            using (var b = new SolidBrush(theme.TextSelect))
+                                g.FillRectangle(b, x0 - Sc(1), r.Y + Sc(6), nw + Sc(2), r.Height - Sc(12));
+                        else
+                            using (var b = new SolidBrush(theme.TextPrimary))
+                                g.FillRectangle(b, (int)Math.Round(x0 + nw), r.Y + Sc(Z(7, 6)), (int)Theme.Px(1, scale), r.Height - Sc(Z(14, 12)));
                     }
-                    else
-                        DrawText(g, it.Text, UiFont(12.5f, 600), en ? Color.White : Color.FromArgb(90, 255, 255, 255), r, StringAlignment.Center);
+                    DrawText(g, v, f, IsEnabled(it.Id) ? theme.TextPrimary : theme.TextDisabled, r, StringAlignment.Center);
                     break;
                 }
 
-                case Kind.ToolMenu:
+                case Kind.Mode:
                 {
-                    bool active = DrawToolIndex(tool) >= 0;
-                    var bg = Rectangle.Inflate(r, -Sc(2), -Sc(2));
-                    var chev = ChevronRect(it);
-                    var iconPart = Rectangle.FromLTRB(bg.Left, bg.Top, chev.Left, bg.Bottom);
-                    var chevPart = Rectangle.FromLTRB(chev.Left, bg.Top, bg.Right, bg.Bottom);
-                    if (active) FillRound(g, bg, Sc(6), Accent);
-                    if (toolsMenuOpen) FillRound(g, chevPart, Sc(6), Color.FromArgb(70, 255, 255, 255));
-                    else if (isHover && hoverChevron) FillRound(g, chevPart, Sc(6), Color.FromArgb(40, 255, 255, 255));
-                    if (isHover && !hoverChevron && !active) FillRound(g, iconPart, Sc(6), Color.FromArgb(34, 255, 255, 255));
-                    using (var p = new Pen(Color.FromArgb(active ? 110 : 60, 255, 255, 255), Math.Max(1f, scale)))
-                        g.DrawLine(p, chev.Left, r.Y + r.Height / 4, chev.Left, r.Bottom - r.Height / 4);
-                    var shown = DrawTools[Math.Max(0, DrawToolIndex(active ? tool : lastDrawTool))];
-                    int isz = IconPx;
-                    var img = Res.IconSized(shown.Icon, isz);
-                    if (img != null) g.DrawImageUnscaled(img, iconPart.X + (iconPart.Width - img.Width) / 2, r.Y + (r.Height - img.Height) / 2);
-                    int cx = chev.X + chev.Width / 2, cy = r.Y + r.Height / 2;
-                    using (var p = new Pen(Color.FromArgb(220, 255, 255, 255), Math.Max(1.5f, scale * 1.4f)) { StartCap = LineCap.Round, EndCap = LineCap.Round, LineJoin = LineJoin.Round })
-                        g.DrawLines(p, new[] { new Point(cx - Sc(3), cy - Sc(2)), new Point(cx, cy + Sc(1)), new Point(cx + Sc(3), cy - Sc(2)) });
+                    var st = StateOf(it, false);
+                    Theme.Fill(g, r, BtnR, st == St.Hover ? theme.Overlay2 : st == St.Pressed ? theme.Overlay3 : theme.SurfaceSunken);
+                    string t = it.Id == "blend" ? BlendLabel(S.Blend) : it.Id == "font" ? S.FontFamily : WeightLabel(S.TextWeight);
+                    // Figma "Mode Input Component": padding 8, chevron 20 (Md) / 16 (Sm) at the right
+                    int cw2 = (int)GChev;
+                    var tr = new Rectangle(r.X + Sc(8), r.Y, r.Width - Sc(16) - cw2, r.Height);
+                    DrawText(g, Ellipsize(g, t, BodyFont, tr.Width), BodyFont, theme.TextPrimary, tr, StringAlignment.Near);
+                    var cr = new Rectangle(r.Right - Sc(8) - cw2, r.Y, cw2, r.Height);
+                    Glyphs.Draw(g, Chev, cr, GChev, theme.IconSubtle);
+                    break;
+                }
+
+                case Kind.TextButton:
+                {
+                    var st = StateOf(it, false);
+                    if (st == St.Hover) Theme.Fill(g, r, BtnR, theme.Overlay1);
+                    else if (st == St.Pressed) Theme.Fill(g, r, BtnR, theme.Overlay2);
+                    Theme.StrokeInside(g, r, BtnR, theme.BorderMinor2, Theme.Px(1, scale));
+                    DrawText(g, it.Text, LabelFont(Z(Ds.MdText, Ds.SmText)), st == St.Disabled ? theme.TextDisabled : theme.TextMinor, r, StringAlignment.Center);
                     break;
                 }
 
                 case Kind.CursorSize:
                 {
                     int idx = it.Id[2] - '0';
-                    var bg = Rectangle.Inflate(r, -Sc(2), -Sc(2));
-                    if (S.CursorSize == idx) FillRound(g, bg, Sc(6), Accent);
-                    else if (isHover) FillRound(g, bg, Sc(6), Color.FromArgb(34, 255, 255, 255));
-                    int sz = Sc(12 + idx * 5);
-                    var img = Res.IconSized(StampShape.NameOf(StampStyle, idx), sz);
-                    if (img != null) g.DrawImageUnscaled(img, r.X + (r.Width - sz) / 2, r.Y + (r.Height - sz) / 2);
+                    var st = S.CursorSize == idx ? St.Selected : StateOf(it, false);
+                    DrawIconButton(g, r, null, st, 0);
+                    // Small / Medium / Large: the Figma "Cursor" / "Hand" icons at 16, 20 and 24 px
+                    // (compact: 12, 14, 16 px), white body with a black outline in both themes
+                    string kind = StampStyle == 1 ? "hand" : "cursor";
+                    int[] sizes = compact ? new[] { 14, 17, 20 } : new[] { 16, 20, 24 };
+                    Glyphs.Draw(g, compact || idx < 2 ? kind + ".sm" : kind, r, Sc(sizes[idx]), theme.Icon);
                     break;
                 }
+            }
+        }
 
-                case Kind.Weight:
-                {
-                    var bg = Rectangle.Inflate(r, -Sc(2), -Sc(2));
-                    if (isHover) FillRound(g, bg, Sc(6), Color.FromArgb(34, 255, 255, 255));
-                    var aa = new Rectangle(r.X + Sc(6), r.Y, Sc(30), r.Height);
-                    DrawText(g, "Aa", Res.GetFont(S.FontFamily, 16 * scale, S.TextWeight), Color.White, aa, StringAlignment.Center);
-                    var tr = new Rectangle(aa.Right + Sc(2), r.Y, r.Right - aa.Right - Sc(4), r.Height);
-                    DrawText(g, Res.WeightName(S.TextWeight), UiFont(12), Color.FromArgb(170, 170, 180), tr, StringAlignment.Near);
-                    break;
-                }
+        /// <summary>Color swatch (Figma "Color"): 28 px hit area, 18 px dot with a 15 % black inner line, 1.5 px ring when selected.</summary>
+        void DrawSwatch(Graphics g, Rectangle b28, Color c, int state, bool selected)
+        {
+            if (state == 1) Theme.Fill(g, b28, b28.Width / 2f, theme.IconBgHover);
+            else if (state == 2) Theme.Fill(g, b28, b28.Width / 2f, theme.IconBgPressed);
+            float cx = b28.X + b28.Width / 2f, cy = b28.Y + b28.Height / 2f;
+            // Md: 18 px dot, 1.5 px ring at r 11; Sm: 14.4 px dot, 1.2 px ring at r 8.8
+            if (selected)
+            {
+                float rr = Z(11f, 8.8f) * scale;
+                using (var p = new Pen(theme.FocusOuter, Z(1.5f, 1.2f) * scale)) g.DrawEllipse(p, cx - rr, cy - rr, rr * 2, rr * 2);
+            }
+            float d = Z(18f, 14.4f) * scale;
+            var dot = new RectangleF(cx - d / 2, cy - d / 2, d, d);
+            using (var b = new SolidBrush(Color.FromArgb(255, c))) g.FillEllipse(b, dot);
+            var inner = RectangleF.Inflate(dot, -Theme.Px(1, scale) / 2f, -Theme.Px(1, scale) / 2f);
+            using (var p = new Pen(Color.FromArgb(38, 0, 0, 0), Theme.Px(1, scale))) g.DrawEllipse(p, inner);
+        }
+
+        static string ToolGlyph(Tool t)
+        {
+            switch (t)
+            {
+                case Tool.Line: return "line";
+                case Tool.Polyline: return "polyline";
+                case Tool.Pencil: return "pencil";
+                case Tool.Rect: return "rect";
+                case Tool.Ellipse: return "ellipse";
+                case Tool.Text: return "text";
+                case Tool.Cursor: return "cursor";
+                case Tool.Hand: return "hand";
+                case Tool.Eraser: return "eraser";
+                default: return "move";
             }
         }
 
@@ -997,16 +1430,21 @@ namespace Copixy
             if (id.StartsWith("t:")) return tool.ToString() == id.Substring(2);
             if (id == "arrow") return S.LineArrow;
             if (id == "zoom") return zoomSticky;
-            if (id == "dashed") return S.Dashed;
+            if (id == "dashed") return S.Dashed && !FilledNow;
+            if (id == "filled") return S.Filled;
             return false;
         }
+
+        /// <summary>Filled mode applies to rectangles and ellipses; it disables dashes and thickness.</summary>
+        bool FilledNow { get { return S.Filled && (tool == Tool.Rect || tool == Tool.Ellipse); } }
 
         bool IsEnabled(string id)
         {
             if (id == "undo") return shapes.Count > 0 || (editing != null && editing.Text.Length > 0);
             if (id == "redo") return redo.Count > 0;
-            if (id == "th-") return S.Thickness > 1;
-            if (id == "th+") return S.Thickness < 40;
+            if (id == "dashed" || id == "thI" || id == "th") return !FilledNow;
+            if (id == "th-") return !FilledNow && S.Thickness > 1;
+            if (id == "th+") return !FilledNow && S.Thickness < 40;
             if (id == "size-") return S.TextSize > 8;
             if (id == "size+") return S.TextSize < 200;
             if (id == "eraseall") return HasVisibleDrawings;
@@ -1017,158 +1455,466 @@ namespace Copixy
             return true;
         }
 
-        Font UiFont(float px, int weight = 500) { return Res.GetFont("Inter", px * scale, weight); }
+        Font UiFont(float px, int weight = 400) { return Res.GetFont("Lato", px * scale, weight); }
+        Font LabelFont(float px) { return Res.GetFont("Lato", px * scale, 700); }
 
+        /// <summary>Interface text (toolbars, menus, tooltips): ClearType, grid-fitted, on whole pixels.</summary>
         static void DrawText(Graphics g, string text, Font f, Color c, Rectangle r, StringAlignment h)
         {
-            using (var sf = new StringFormat(StringFormat.GenericTypographic) { Alignment = h, LineAlignment = StringAlignment.Center, Trimming = StringTrimming.None })
-            using (var b = new SolidBrush(c))
+            Theme.UiText(g, text, f, c, r, h);
+        }
+
+        static void FillRound(Graphics g, Rectangle r, int rad, Color c) { Theme.Fill(g, r, rad, c); }
+
+        static GraphicsPath RoundRect(Rectangle r, int rad) { return Theme.Round(r, rad); }
+
+        // =====================================================================
+        //  Popups: tools, blend mode, text weight, palette, area size presets
+        // =====================================================================
+
+        class PRow
+        {
+            public string Glyph, Text, Right;
+            public string Family;          // check list: draw the text in this font (font menu)
+            public bool Checked, Current, Divider, Button;
+            public bool IsSwatch; public Color Swatch;
+            public Action Click;
+            public Rectangle R;
+        }
+
+        class Popup
+        {
+            public string Id;
+            public Item Anchor;
+            public int Style;              // 0 = icon list, 1 = check list, 2 = palette column, 3 = text list (presets)
+            public Rectangle R;
+            public int Hover = -1, Pressed = -1;
+            public readonly List<PRow> Rows = new List<PRow>();
+            // scrolling (font menu): at most MaxRows rows tall, wheel / keys scroll, a thin knob at the right
+            public int MaxRows, ScrollY, ContentH;
+            public Rectangle View;         // area the rows are clipped to
+            public bool Scrolls { get { return ContentH > View.Height && View.Height > 0; } }
+        }
+
+        Popup popup;
+        bool toolsMenuOpen { get { return popup != null && popup.Id == "tools"; } }
+        Rectangle menuRect { get { return popup == null ? Rectangle.Empty : popup.R; } }
+
+        void ClosePopup()
+        {
+            if (popup == null) return;
+            popup = null;
+            Redraw(true);
+        }
+
+        void SetMenuOpen(bool open)
+        {
+            if (open) OpenPopup("tools", items.Find(q => q.Id == "toolsChev") ?? items.Find(q => q.Id == "tools"));
+            else if (toolsMenuOpen) ClosePopup();
+        }
+
+        void OpenPopup(string id, Item anchor)
+        {
+            tipShow = false;
+            if (popup != null && popup.Id == id) { ClosePopup(); return; }
+            var p = new Popup { Id = id, Anchor = anchor };
+            switch (id)
             {
-                sf.FormatFlags = (sf.FormatFlags | StringFormatFlags.NoWrap | StringFormatFlags.NoClip) & ~StringFormatFlags.LineLimit;
-                TextShape.FillText(g, text, f, b, r, sf);
+                case "tools":
+                    p.Style = 0;
+                    foreach (var ht in HiddenTools())
+                    {
+                        var t = ht; var m = EntryOf(t);
+                        p.Rows.Add(new PRow { Glyph = ToolGlyph(t), Text = L.T(m.Name), Right = m.Key, Current = tool == t, Click = () => SetTool(t) });
+                    }
+                    break;
+                case "blend":
+                    p.Style = 1;
+                    foreach (BlendMode bm in Enum.GetValues(typeof(BlendMode)))
+                    {
+                        var mode = bm;
+                        p.Rows.Add(new PRow { Text = BlendLabel(bm), Checked = S.Blend == bm, Click = () => SetBlend(mode) });
+                    }
+                    break;
+                case "font":
+                    p.Style = 1;
+                    // the current and recent fonts, then every installed font A–Z; scrolls, type to jump
+                    p.MaxRows = 14;
+                    foreach (var f in FontMenuFamilies()) AddFontRow(p, f);
+                    p.Rows.Add(new PRow { Divider = true });
+                    foreach (var f in Res.FamilyNames())
+                        if (!f.StartsWith("CopixyLabel", StringComparison.OrdinalIgnoreCase)) AddFontRow(p, f);
+                    break;
+                case "weight":
+                    p.Style = 1;
+                    foreach (int w in Res.FamilyWeights(S.FontFamily))
+                    {
+                        int ww = w;
+                        p.Rows.Add(new PRow { Text = WeightLabel(w), Checked = S.TextWeight == w, Click = () => { S.TextWeight = ww; if (editing != null) editing.Weight = ww; Invalidate(sel); Redraw(true); } });
+                    }
+                    break;
+                case "palette":
+                    p.Style = 2;
+                    foreach (var c in Theme.Accents)
+                    {
+                        var cc = c;
+                        p.Rows.Add(new PRow { IsSwatch = true, Swatch = c, Checked = S.DrawColor.ToArgb() == c.ToArgb(), Click = () => SetColor(cc) });
+                    }
+                    break;
+                case "presets":
+                    p.Style = 3;
+                    foreach (var pr in AreaPresets.List(S))
+                    {
+                        var size = pr;
+                        p.Rows.Add(new PRow { Text = size.Width + " × " + size.Height, Right = AreaPresets.Ratio(size.Width, size.Height), Click = () => ApplyPresetSize(size) });
+                    }
+                    p.Rows.Add(new PRow { Divider = true });
+                    p.Rows.Add(new PRow { Button = true, Glyph = "edit", Text = L.T("Edit sizes"), Click = EditPresets });
+                    break;
+            }
+            popup = p;
+            LayoutPopup();
+            Redraw(true);
+        }
+
+        void LayoutPopup()
+        {
+            if (popup == null) return;
+            var p = popup;
+            int padV, padH, rowH, gap, w;
+            switch (p.Style)
+            {
+                // Figma menus, Md / Sm: tools 184 / 176, mode 140 / 128, palette 40 / 36, presets 230 / 200
+                case 0: padV = padH = Sc(Z(8, 4)); rowH = Sc(Z(32, 28)); gap = Sc(Z(4, 2)); w = Sc(Z(184, 176)); break;
+                case 1: padV = padH = Sc(Z(8, 4)); rowH = Sc(Z(32, 28)); gap = 0; w = Sc(Z(140, 128)); break;
+                case 2: padV = padH = Sc(4); rowH = Sc(Z(32, 28)); gap = 0; w = Sc(Z(40, 36)); break;
+                default: padV = padH = Sc(Z(8, 4)); rowH = Sc(Z(32, 28)); gap = 0; w = Sc(Z(230, 200)); break;
+            }
+            if (p.Id == "font") w = Math.Max(Sc(Z(240, 220)), p.Anchor != null ? p.Anchor.R.Width + padH * 2 : 0);   // names end with "…"
+            else if (p.Style != 2) w = Math.Max(w, PopupContentW(p) + padH * 2);   // longer translations widen the menu
+            int h = padV * 2;
+            for (int i = 0; i < p.Rows.Count; i++)
+            {
+                h += p.Rows[i].Divider ? Sc(17) : rowH;
+                if (i > 0) h += gap;
+            }
+            p.ContentH = h - padV * 2;
+            if (p.MaxRows > 0) h = Math.Min(h, padV * 2 + p.MaxRows * rowH);
+            Rectangle a = p.Anchor != null ? p.Anchor.R : tbMain;
+            // both bars count as one block: a menu never covers the other bar
+            Rectangle bar = tbProp.IsEmpty ? tbMain : Rectangle.Union(tbMain, tbProp);
+            var mon = Screen.FromPoint(new Point(a.X + vs.X, a.Y + vs.Y)).Bounds;
+            mon.Offset(-vs.X, -vs.Y);
+            int x = p.Style == 2 ? a.X + a.Width / 2 - w / 2 : a.X - padH;
+            if (p.Anchor != null && (p.Anchor.Id == "toolsChev" || p.Anchor.Id == "presets"))
+            {
+                var first = p.Anchor.Id == "toolsChev" ? p.Anchor : items.Find(q => q.Id == "w");
+                if (first != null) x = first.R.X - padH;
+            }
+            x = Math.Max(mon.Left + 2, Math.Min(x, mon.Right - w - 2));
+            // open away from the frame: below a bar that is below the frame, above otherwise
+            bool down = !(tbAbove || tbInside);
+            int y = down ? bar.Bottom + Sc(6) : bar.Top - Sc(6) - h;
+            if (y + h > mon.Bottom) y = bar.Top - Sc(6) - h;
+            if (y < mon.Top) y = Math.Min(bar.Bottom + Sc(6), mon.Bottom - h - 2);
+            p.R = new Rectangle(x, y, w, h);
+            p.View = new Rectangle(x, y + padV, w, h - padV * 2);
+            p.ScrollY = Math.Max(0, Math.Min(p.ScrollY, p.ContentH - p.View.Height));
+            int yy = y + padV - p.ScrollY;
+            for (int i = 0; i < p.Rows.Count; i++)
+            {
+                if (i > 0) yy += gap;
+                int rh = p.Rows[i].Divider ? Sc(17) : rowH;
+                p.Rows[i].R = new Rectangle(x + padH, yy, w - padH * 2, rh);
+                yy += rh;
             }
         }
 
-        static void FillRound(Graphics g, Rectangle r, int rad, Color c)
+        /// <summary>Font of a check-list row: the UI font, or the row's own family (font menu: each name in its face).</summary>
+        Font RowFont(PRow row) { return row.Family == null ? BodyFont : Res.GetFont(row.Family, Z(Ds.MdText, Ds.SmText) * scale, 400); }
+
+        /// <summary>Width the rows need (device px), laid out as DrawPopup draws them.</summary>
+        int PopupContentW(Popup p)
         {
-            using (var path = RoundRect(r, rad))
-            using (var b = new SolidBrush(c))
-                g.FillPath(b, path);
+            int need = 0;
+            using (var g = CreateGraphics())
+            {
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                Func<string, Font, int> tw = (s, f) => s == null ? 0 : (int)Math.Ceiling(g.MeasureString(s, f, PointF.Empty, TextShape.Format).Width);
+                foreach (var row in p.Rows)
+                {
+                    if (row.Divider || row.IsSwatch) continue;
+                    int w;
+                    if (row.Button) w = Sc(12) + (int)GChev + Sc(8) + tw(row.Text, LabelFont(Z(Ds.MdText, Ds.SmText))) + Sc(12);
+                    else if (p.Style == 1) w = Sc(32) + tw(row.Text, RowFont(row)) + Sc(12);
+                    else
+                    {
+                        w = Sc(12) + (row.Glyph != null ? (int)GIcon + Sc(8) : 0) + tw(row.Text, BodyFont) + Sc(12);
+                        if (row.Right != null) w += Sc(16) + tw(row.Right, BodyFont);
+                    }
+                    need = Math.Max(need, w);
+                }
+            }
+            return need;
         }
 
-        static GraphicsPath RoundRect(Rectangle r, int rad)
+        int PopupRowAt(Point pt)
         {
-            var p = new GraphicsPath();
-            int d = Math.Max(1, Math.Min(rad * 2, Math.Min(r.Width, r.Height)));
-            p.AddArc(r.X, r.Y, d, d, 180, 90);
-            p.AddArc(r.Right - d, r.Y, d, d, 270, 90);
-            p.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
-            p.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
-            p.CloseFigure();
-            return p;
+            if (popup == null || !popup.R.Contains(pt) || (popup.Scrolls && !popup.View.Contains(pt))) return -1;
+            for (int i = 0; i < popup.Rows.Count; i++)
+                if (!popup.Rows[i].Divider && popup.Rows[i].R.Contains(pt)) return i;
+            return -1;
+        }
+
+        void DrawPopup(Graphics g)
+        {
+            if (popup == null) return;
+            var p = popup;
+            theme.Panel(g, p.R, Sc(8), scale, 4);
+            var clip = g.Clip;
+            if (p.Scrolls)
+            {
+                g.SetClip(p.View);
+                // knob (Scroll-Vertical, idle): 4 wide, 2 from the right edge
+                int kh = Math.Max(Sc(24), p.View.Height * p.View.Height / p.ContentH);
+                int ky = p.View.Y + (p.View.Height - kh) * p.ScrollY / Math.Max(1, p.ContentH - p.View.Height);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                Theme.Fill(g, new Rectangle(p.R.Right - Sc(6), ky, Sc(4), kh), Sc(2), theme.ScrollKnob);
+            }
+            for (int i = 0; i < p.Rows.Count; i++)
+            {
+                var row = p.Rows[i];
+                var r = row.R;
+                if (p.Scrolls && !r.IntersectsWith(p.View)) continue;
+                bool hov = p.Hover == i, prs = p.Pressed == i && hov;
+                if (row.Divider)
+                {
+                    int lw = Math.Max(1, (int)Math.Round(scale));
+                    using (var b = new SolidBrush(theme.Divider2)) g.FillRectangle(b, r.X, r.Y + Sc(8), r.Width, lw);
+                    continue;
+                }
+                if (row.IsSwatch)
+                {
+                    int sw = Sc(Z(32, 28));
+                    var b28 = new Rectangle(r.X + (r.Width - sw) / 2, r.Y, sw, sw);
+                    DrawSwatch(g, b28, row.Swatch, prs ? 2 : hov ? 1 : 0, row.Checked);
+                    continue;
+                }
+                if (row.Button)
+                {
+                    // Figma Button, Outlined, Md / Sm: icon 20 / 16, gap 8, Lato Bold 14 / 13
+                    if (prs) Theme.Fill(g, r, BtnR, theme.Overlay2);
+                    else if (hov) Theme.Fill(g, r, BtnR, theme.Overlay1);
+                    Theme.StrokeInside(g, r, BtnR, theme.BorderMinor2, Theme.Px(1, scale));
+                    var lf = LabelFont(Z(Ds.MdText, Ds.SmText));
+                    float gi = GChev;
+                    string bg = compact && Glyphs.Has(row.Glyph + ".xs") ? row.Glyph + ".xs" : row.Glyph;
+                    float tw = g.MeasureString(row.Text, lf, PointF.Empty, TextShape.Format).Width;
+                    float total = gi + Sc(8) + tw;
+                    float gx = r.X + (r.Width - total) / 2f;
+                    Glyphs.Draw(g, bg, new RectangleF(gx, r.Y, gi, r.Height), gi, theme.TextMinor);
+                    DrawText(g, row.Text, lf, theme.TextMinor, new Rectangle((int)(gx + gi + Sc(8)), r.Y, (int)tw + Sc(4), r.Height), StringAlignment.Near);
+                    continue;
+                }
+                if (prs) Theme.Fill(g, r, Sc(4), theme.Overlay3);
+                else if (hov) Theme.Fill(g, r, Sc(4), theme.Overlay2);
+                else if (row.Current) Theme.Fill(g, r, Sc(4), theme.Overlay1);
+                if (p.Style == 1)
+                {
+                    // Figma "List Check": check xSm 16 at 8, text at 32 (gap 8), Lato 14 / 13
+                    if (row.Checked) Glyphs.Draw(g, "check.xs", new RectangleF(r.X + Sc(8), r.Y, Sc(16), r.Height), Sc(16), theme.Icon);
+                    var rf = RowFont(row);
+                    DrawText(g, Ellipsize(g, row.Text, rf, r.Width - Sc(44)), rf, theme.TextPrimary, new Rectangle(r.X + Sc(32), r.Y, r.Width - Sc(44), r.Height), StringAlignment.Near);
+                }
+                else
+                {
+                    int tx = r.X + Sc(12);
+                    if (row.Glyph != null)
+                    {
+                        Glyphs.Draw(g, Gx(row.Glyph), new RectangleF(tx, r.Y, GIcon, r.Height), GIcon, theme.Icon);
+                        tx += (int)GIcon + Sc(8);
+                    }
+                    DrawText(g, row.Text, BodyFont, theme.TextPrimary, new Rectangle(tx, r.Y, r.Right - Sc(12) - tx, r.Height), StringAlignment.Near);
+                    if (row.Right != null)
+                        DrawText(g, row.Right, BodyFont, theme.TextSecondary, new Rectangle(r.X, r.Y, r.Width - Sc(12), r.Height), StringAlignment.Far);
+                }
+            }
+            g.Clip = clip;
         }
 
         // =====================================================================
         //  Toolbar layout
         // =====================================================================
 
-        void AddItem(int row, Kind kind, string id, int width, string icon = null, string tip = null, string text = null)
+        /// <param name="gap">space before the item in design px; -1 = automatic: the bar gap (4),
+        /// plus the 2 px right padding of a group that ends, plus the 4 px left padding of a group that starts</param>
+        Item AddItem(int row, Kind kind, string id, float width, string icon = null, string tip = null, string text = null, float gap = -1, string group = null, bool toggle = false)
         {
-            items.Add(new Item { Row = row, Kind = kind, Id = id, Icon = icon, Tip = tip, Text = text, R = new Rectangle(0, 0, width, 0) });
+            tip = L.T(tip); text = L.T(text);   // English in the code, translated here
+            if (gap < 0)
+            {
+                Item prev = null;
+                for (int i = items.Count - 1; i >= 0; i--) if (items[i].Row == row) { prev = items[i]; break; }
+                gap = 4;
+                if (prev != null && prev.Group != null && prev.Group != group) gap += (int)Z(0, 2);
+                if (group != null && (prev == null || prev.Group != group)) gap += 4;
+            }
+            var it = new Item { Row = row, Kind = kind, Id = id, Icon = icon, Tip = tip, Text = text, Gap = gap, Group = group, Toggle = toggle, R = new Rectangle(0, 0, Sc(width), 0) };
+            items.Add(it);
+            return it;
         }
+
+        /// <summary>A sunken "icon − value +" group (Figma "Thickness" / "Opacity").</summary>
+        void AddStepper(string id, string glyph, float valueW, string tipMinus, string tipPlus, float iconW = 20)
+        {
+            AddItem(1, Kind.SmallIcon, id + "I", iconW, glyph, group: id);
+            AddItem(1, Kind.Icon, id + "-", Z(32, 28), "minus", tipMinus, gap: (int)Z(4, 2), group: id);
+            AddItem(1, Kind.Value, id, valueW, gap: 2, group: id);
+            AddItem(1, Kind.Icon, id + "+", Z(32, 28), "plus", tipPlus, gap: 2, group: id);
+        }
+
+        /// <summary>Cuts a text to fit <paramref name="w"/> device px, ending with "…".</summary>
+        static string Ellipsize(Graphics g, string s, Font f, int w)
+        {
+            if (string.IsNullOrEmpty(s) || g.MeasureString(s, f, PointF.Empty, StringFormat.GenericTypographic).Width <= w) return s;
+            for (int n = s.Length - 1; n > 0; n--)
+            {
+                string t = s.Substring(0, n).TrimEnd() + "…";
+                if (g.MeasureString(t, f, PointF.Empty, StringFormat.GenericTypographic).Width <= w) return t;
+            }
+            return "…";
+        }
+
+        /// <summary>Width of a text at the current scale, in design px.</summary>
+        int DesignTextW(string s, Font f)
+        {
+            using (var g = CreateGraphics())
+            {
+                g.TextRenderingHint = System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
+                return (int)Math.Ceiling(g.MeasureString(s, f, PointF.Empty, StringFormat.GenericTypographic).Width / scale);
+            }
+        }
+
+        /// <summary>Mode input (blend / weight): 120 as designed, wider when a translated option doesn't fit
+        /// (padding 8, text, 8, chevron 20 / 16, 8).</summary>
+        float ModeW<T>(IEnumerable<T> options, Func<T, string> name, float min = 120)
+        {
+            int w = 0;
+            foreach (var o in options) { var n = name(o); w = Math.Max(w, DesignTextW(n == null ? "" : L.T(n), BodyFont)); }
+            return Math.Max(min, w + 8 + 8 + (int)Z(20, 16) + 8);
+        }
+
+        /// <summary>Blend mode name for the UI; "Blend mode: Normal" lets a language word it apart from the "Normal" toolbar size.</summary>
+        static string BlendLabel(BlendMode m) { string n = Compositor.Name(m); return L.T("Blend mode: " + n, L.T(n)); }
+
+        /// <summary>Font weight name for the UI ("Light", "Bold"…), translated with its own context.</summary>
+        static string WeightLabel(int w) { string n = Res.WeightName(w); return L.T("Font weight: " + n, n); }
 
         void BuildItems()
         {
             items.Clear();
-            int B = Sc(34), sep = Sc(9);
-            // --- main row ---
-            AddItem(0, Kind.Field, "w", Sc(60), tip: "Width, px — type a number and press Enter");
-            AddItem(0, Kind.Label, "x", Sc(14), text: "×");
-            AddItem(0, Kind.Field, "h", Sc(60), tip: "Height, px — type a number and press Enter");
-            AddItem(0, Kind.Sep, "", sep);
-            AddItem(0, Kind.Icon, "t:None", B, "move", "Move area (M)");
-            if (S.ToolsInMenu)
-                AddItem(0, Kind.ToolMenu, "tools", B + Sc(18), tip: "Click — last drawing tool\nHold or ▾ — tools menu");
+            // --- main bar ---
+            AddItem(0, Kind.Field, "w", 60, tip: "Width, px — type a number and press Enter", gap: 0);
+            AddItem(0, Kind.Times, "x", 16);
+            AddItem(0, Kind.Field, "h", 60, tip: "Height, px — type a number and press Enter");
+            AddItem(0, Kind.Chevron, "presets", Z(20, 16), tip: "Screenshot area sizes");
+            AddItem(0, Kind.Icon, "t:None", Z(32, 28), "move", "Move area (M)");
+            // Settings → Tools: the visible tools in the user's order, the rest under the tools button + chevron
+            bool firstTool = true;
+            foreach (var t in BarTools())
+            {
+                var m = EntryOf(t);
+                AddItem(0, Kind.Icon, "t:" + t, Z(32, 28), ToolGlyph(t), L.T(m.Name) + " (" + m.Key + ")", gap: firstTool ? 4 : 0, toggle: true);
+                firstTool = false;
+            }
+            if (HiddenTools().Count > 0)
+            {
+                // only the chevron: the hidden tools are in its menu (it is highlighted while one of them is active)
+                AddItem(0, Kind.Chevron, "toolsChev", Z(20, 16), tip: "More drawing tools", gap: firstTool ? 4 : 0);
+            }
+            AddItem(0, Kind.Sep, "", 1);
+            AddItem(0, Kind.Icon, "t:Eraser", Z(32, 28), "eraser", "Eraser (E)", toggle: true);
+            AddItem(0, Kind.Icon, "zoom", Z(32, 28), "zoom", "Magnifier (or hold Z)\nRight-click to exit", toggle: true);
+            AddItem(0, Kind.Icon, "undo", Z(32, 28), "undo", "Undo (Ctrl+Z)");
+            AddItem(0, Kind.Icon, "redo", Z(32, 28), "redo", "Redo (Ctrl+Y)");
+            AddItem(0, Kind.Sep, "", 1);
+            AddItem(0, Kind.Icon, "settings", Z(32, 28), "settings", "Settings");
+            AddItem(0, Kind.Icon, "close", Z(32, 28), "close", "Close (Esc)");
+            AddItem(0, Kind.Icon, "save", Z(32, 28), "save", "Save (Ctrl+S)\nShift+click — save without dialog");
+            AddItem(0, Kind.Icon, "copy", Z(32, 28), "copy", "Copy to clipboard (Ctrl+C)");
+            items.Find(q => q.Id == "t:None").Toggle = true;
+
+            // --- options bar ---
+            if (!ShowProp) return;
+            if (IsStampTool)
+            {
+                AddItem(1, Kind.CursorSize, "cs0", Z(32, 28), tip: "Small — 24 px", gap: 0);
+                AddItem(1, Kind.CursorSize, "cs1", Z(32, 28), tip: "Medium — 40 px", gap: 0);
+                AddItem(1, Kind.CursorSize, "cs2", Z(32, 28), tip: "Large — 64 px", gap: 0);
+                return;
+            }
+            if (tool == Tool.Eraser)
+            {
+                AddStepper("er", "eraser", Z(40, 37), "Smaller (mouse wheel)", "Bigger (mouse wheel)");
+                AddItem(1, Kind.TextButton, "eraseall", Math.Max(Z(84, 76), DesignTextW(L.T("Erase all"), LabelFont(Z(Ds.MdText, Ds.SmText))) + 24), tip: "Erase all drawings (Delete)", text: "Erase all");
+                return;
+            }
+            // colors
+            AddItem(1, Kind.Swatch, "cur", Z(32, 28), tip: "Color — click for the palette", gap: 0);   // the swatch itself opens the palette
+            AddItem(1, Kind.Icon, "custom", Z(32, 28), "palette", "Custom color…", gap: 0);
+            AddItem(1, Kind.Sep, "", 1);
+            if (tool == Tool.Text)
+            {
+                // Figma "Options bar - Text - Md / Sm": font 128 / 112 (long names end with "…"), weight 128 / 112,
+                // then "Text size": Font-Size icon 24 / 20, value 38 / 33
+                AddItem(1, Kind.Mode, "font", Z(128, 112), tip: "Font");
+                AddItem(1, Kind.Mode, "weight", ModeW(new[] { 300, 400, 500, 600, 700 }, WeightLabel, Z(128, 112)), tip: "Font weight");
+                AddStepper("size", "fontsize", Z(38, 33), "Smaller (mouse wheel)", "Bigger (mouse wheel)", Z(24, 20));
+            }
             else
-                foreach (var m in DrawTools)
-                    AddItem(0, Kind.Icon, "t:" + m.T, B, m.Icon, m.Name + " (" + m.Key + ")");
-            AddItem(0, Kind.Icon, "t:Eraser", B, "eraser", "Eraser (E)");
-            AddItem(0, Kind.Icon, "zoom", B, "zoom", "Magnifier (or hold Z)\nRight-click to exit");
-            AddItem(0, Kind.Sep, "", sep);
-            AddItem(0, Kind.Icon, "undo", B, "undo-2", "Undo (Ctrl+Z)");
-            AddItem(0, Kind.Icon, "redo", B, "redo-2", "Redo (Ctrl+Y)");
-            AddItem(0, Kind.Sep, "", sep);
-            AddItem(0, Kind.Icon, "settings", B, "settings", "Settings");
-            AddItem(0, Kind.Icon, "close", B, "x", "Close (Esc)");
-            AddItem(0, Kind.Sep, "", sep);
-            AddItem(0, Kind.Icon, "save", B, "save", "Save (Ctrl+S)\nShift+click — save without dialog");
-            AddItem(0, Kind.Icon, "copy", B, "copy", "Copy to clipboard (Ctrl+C)");
-
-            // --- properties row ---
-            if (ShowProp && IsStampTool)
             {
-                AddItem(1, Kind.Label, "", Sc(84), text: "Cursor size");
-                AddItem(1, Kind.CursorSize, "cs0", B, tip: "Small — 24 px");
-                AddItem(1, Kind.CursorSize, "cs1", B, tip: "Medium — 40 px");
-                AddItem(1, Kind.CursorSize, "cs2", B, tip: "Large — 64 px");
+                bool rf = tool == Tool.Rect || tool == Tool.Ellipse;
+                if (tool == Tool.Line || tool == Tool.Polyline)
+                    AddItem(1, Kind.Icon, "arrow", Z(32, 28), "arrowhead", "Arrowhead on/off (A)", toggle: true);
+                if (rf)
+                    AddItem(1, Kind.Icon, "filled", Z(32, 28), tool == Tool.Rect ? "rect-filled" : "ellipse-filled", "Filled shape on/off (F)", toggle: true);
+                if (tool == Tool.Line || tool == Tool.Polyline || rf)
+                    AddItem(1, Kind.Icon, "dashed", Z(32, 28), "line-dashed", "Dashed on/off (D)", toggle: true);
+                AddStepper("th", "thickness", Z(40, 37), "Thinner (mouse wheel)", "Thicker (mouse wheel)");
             }
-            else if (ShowProp && tool == Tool.Eraser)
-            {
-                AddItem(1, Kind.Label, "", Sc(84), text: "Eraser size");
-                AddItem(1, Kind.Icon, "er-", Sc(28), "minus", "Smaller (mouse wheel)");
-                AddItem(1, Kind.Value, "er", Sc(50));
-                AddItem(1, Kind.Icon, "er+", Sc(28), "plus", "Bigger (mouse wheel)");
-                AddItem(1, Kind.Sep, "", sep);
-                AddItem(1, Kind.TextButton, "eraseall", Sc(84), tip: "Erase all drawings (Delete)", text: "Erase all");
-            }
-            else if (ShowProp)
-            {
-                foreach (var c in Palette)
-                {
-                    AddItem(1, Kind.Swatch, "sw", Sc(30));
-                    items[items.Count - 1].Swatch = c;
-                }
-                AddItem(1, Kind.Icon, "custom", B, "plus", "Custom color…");
-                AddItem(1, Kind.Sep, "", sep);
-                if (tool == Tool.Text)
-                {
-                    AddItem(1, Kind.Label, "", Sc(40), text: "Size");
-                    AddItem(1, Kind.Icon, "size-", Sc(28), "minus", "Smaller (mouse wheel)");
-                    AddItem(1, Kind.Value, "size", Sc(50));
-                    AddItem(1, Kind.Icon, "size+", Sc(28), "plus", "Bigger (mouse wheel)");
-                    AddItem(1, Kind.Sep, "", sep);
-                    AddItem(1, Kind.Weight, "weight", Sc(118), tip: "Font weight (click to change)");
-                    AddOpacityBlend(sep, B);
-                }
-                else
-                {
-                    AddItem(1, Kind.Label, "", Sc(74), text: "Thickness");
-                    AddItem(1, Kind.Icon, "th-", Sc(28), "minus", "Thinner (mouse wheel)");
-                    AddItem(1, Kind.Value, "th", Sc(46));
-                    AddItem(1, Kind.Icon, "th+", Sc(28), "plus", "Thicker (mouse wheel)");
-                    if (tool == Tool.Line || tool == Tool.Rect || tool == Tool.Ellipse)
-                    {
-                        AddItem(1, Kind.Sep, "", sep);
-                        AddItem(1, Kind.Icon, "dashed", B, "dashed", "Dashed on/off (D)");
-                    }
-                    if (tool == Tool.Line)
-                        AddItem(1, Kind.Icon, "arrow", B, "move-up-right", "Arrowhead on/off (A)");
-                    AddOpacityBlend(sep, B);
-                }
-            }
-        }
-
-        void AddOpacityBlend(int sep, int B)
-        {
-            AddItem(1, Kind.Sep, "", sep);
-            AddItem(1, Kind.Label, "", Sc(62), text: "Opacity");
-            AddItem(1, Kind.Icon, "op-", Sc(28), "minus", "Less opaque (keys 1…0)");
-            AddItem(1, Kind.Value, "op", Sc(50));
-            AddItem(1, Kind.Icon, "op+", Sc(28), "plus", "More opaque (keys 1…0)");
-            AddItem(1, Kind.Sep, "", sep);
-            AddItem(1, Kind.TextButton, "blend", Sc(112), tip: "Blend mode");
+            AddStepper("op", "opacity", Z(36, 34), "Less opaque (keys 1…0)", "More opaque (keys 1…0)");
+            AddItem(1, Kind.Mode, "blend", ModeW((BlendMode[])Enum.GetValues(typeof(BlendMode)), BlendLabel), tip: "Blend mode");
         }
 
         void LayoutToolbar()
         {
             if (!hasSel || sel.Width <= 0 || sel.Height <= 0)
             {
-                items.Clear(); tbMain = tbProp = Rectangle.Empty; return;
+                items.Clear(); tbMain = tbProp = Rectangle.Empty; popup = null; return;
             }
             var selScr = new Rectangle(sel.X + vs.X, sel.Y + vs.Y, sel.Width, sel.Height);
             Screen scr = Screen.FromRectangle(selScr);
             Rectangle mon = scr.Bounds;
             mon.Offset(-vs.X, -vs.Y);
-            scale = Native.ScaleAt(new Point(scr.Bounds.X + scr.Bounds.Width / 2, scr.Bounds.Y + scr.Bounds.Height / 2)) * S.UiFactor;
+            scale = Native.ScaleAt(new Point(scr.Bounds.X + scr.Bounds.Width / 2, scr.Bounds.Y + scr.Bounds.Height / 2));
+            compact = S.UiSize == 1;
 
             BuildItems();
-            int pad = Sc(5), gap = Sc(8), rowGap = Sc(6);
-            int B = Sc(34);
+            int pad = Sc(4), gap = Sc(8), rowGap = Sc(8);
+            int B = Sc(Z(32, 28));
             rowH = B + pad * 2;
             int[] widths = new int[2];
-            foreach (var it in items) widths[it.Row] += it.R.Width;
+            bool[] firstInRow = { true, true };
+            foreach (var it in items)
+            {
+                int gp = firstInRow[it.Row] ? 0 : Sc(it.Gap);
+                if (firstInRow[it.Row] && it.Group != null) gp = Sc(4);
+                firstInRow[it.Row] = false;
+                it.GapPx = gp;
+                widths[it.Row] += gp + it.R.Width;
+            }
             int mainW = widths[0] + pad * 2, propW = widths[1] + pad * 2;
-            bool prop = ShowProp;
+            bool prop = ShowProp && widths[1] > 0;
             int needH = rowH + (prop ? rowGap + rowH : 0);
 
             int mainY, propY;
@@ -1202,11 +1948,20 @@ namespace Copixy
             int[] y = { mainY + pad, propY + pad };
             foreach (var it in items)
             {
+                x[it.Row] += it.GapPx;
                 it.R = new Rectangle(x[it.Row], y[it.Row], it.R.Width, B);
                 x[it.Row] += it.R.Width;
             }
             if (hover != null && !items.Contains(hover)) { hover = null; tipShow = false; }
-            LayoutToolsMenu();
+            if (popup != null)
+            {
+                if (popup.Anchor != null)
+                {
+                    var na = items.Find(q => q.Id == popup.Anchor.Id && q.Row == popup.Anchor.Row);
+                    if (na == null) popup = null; else popup.Anchor = na;
+                }
+                LayoutPopup();
+            }
             UpdateTipRect();
         }
 
@@ -1216,8 +1971,11 @@ namespace Copixy
             if (hover == null || hover.Tip == null) return;
             using (var g = CreateGraphics())
             {
-                var sz = g.MeasureString(hover.Tip, UiFont(12));
-                int w = (int)sz.Width + Sc(18), h = (int)sz.Height + Sc(10);
+                // each line 16 high, 4 above and below; as wide as the longest line + 9 on each side
+                var lines = hover.Tip.Split('\n');
+                float lw = 0;
+                foreach (var ln in lines) lw = Math.Max(lw, g.MeasureString(ln, UiFont(12)).Width);
+                int w = (int)lw + Sc(18), h = lines.Length * Sc(16) + Sc(8);
                 int x = hover.R.X + hover.R.Width / 2 - w / 2;
                 // main row: tooltip toward the frame; properties row: away from it
                 bool down = hover.Row == 0 ? (tbAbove || tbInside) : !(tbAbove || tbInside);
@@ -1235,27 +1993,35 @@ namespace Copixy
 
         void UpdateBadge()
         {
-            int w = Sc(110), h = Sc(24);
+            int w = Sc(110), h = Sc(28);
             using (var g = CreateGraphics())
-                w = (int)g.MeasureString(sel.Width + " × " + sel.Height, UiFont(12)).Width + Sc(20);
-            int y = sel.Top - h - Sc(6);
-            if (y < 0) y = sel.Top + Sc(6);
-            badgeRect = new Rectangle(sel.Left, y, w, h);
+                w = (int)g.MeasureString(sel.Width + " × " + sel.Height, UiFont(13)).Width + Sc(24);
+            int y = sel.Top - h - Sc(8);
+            if (y < 0) y = sel.Top + Sc(8);
+            // the top-left corner holds the coordinates, so the size goes to the top-right
+            int x = S.ShowCoords ? Math.Max(0, sel.Right - w) : sel.Left;
+            if (S.ShowCoords && drag == DragMode.Resize)
+            {
+                // a narrow frame: keep the size clear of the coordinates
+                LayoutCoords();
+                if (!coordY.IsEmpty && coordY.Right + Sc(4) > x && coordY.Bottom > y && coordY.Top < y + h) x = coordY.Right + Sc(4);
+            }
+            badgeRect = new Rectangle(x, y, w, h);
         }
 
         Rectangle OverlayBounds()
         {
             Rectangle r = Rectangle.Empty;
+            int sh = Sc(30);
             if (hasSel)
             {
                 r = Rectangle.Inflate(sel, Sc(12), Sc(12));
-                if (!tbMain.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(tbMain, Sc(8), Sc(8)));
-                if (!tbProp.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(tbProp, Sc(8), Sc(8)));
-                if (!menuRect.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(menuRect, Sc(8), Sc(8)));
+                if (!tbMain.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(tbMain, sh, sh));
+                if (!tbProp.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(tbProp, sh, sh));
+                if (popup != null) r = Rectangle.Union(r, Rectangle.Inflate(popup.R, sh, sh));
                 if (!tipRect.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(tipRect, 2, 2));
-                if (!badgeRect.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(badgeRect, 2, 2));
+                if (!badgeRect.IsEmpty) r = Rectangle.Union(r, Rectangle.Inflate(badgeRect, sh, sh));
             }
-            if (!hintRect.IsEmpty) r = r.IsEmpty ? Rectangle.Inflate(hintRect, 4, 4) : Rectangle.Union(r, Rectangle.Inflate(hintRect, 4, 4));
             return r;
         }
 
@@ -1268,6 +2034,7 @@ namespace Copixy
             Rectangle inv = lastOverlay.IsEmpty ? nb : (nb.IsEmpty ? lastOverlay : Rectangle.Union(lastOverlay, nb));
             if (!inv.IsEmpty) Invalidate(inv);
             lastOverlay = nb;
+            RefreshCoords();
         }
 
         // =====================================================================
@@ -1279,7 +2046,7 @@ namespace Copixy
             if (!hasSel || drag != DragMode.None) return null;
             if (!tbMain.Contains(p) && !tbProp.Contains(p)) return null;
             foreach (var it in items)
-                if (it.R.Contains(p) && it.Kind != Kind.Sep && it.Kind != Kind.Label && it.Kind != Kind.Value) return it;
+                if (it.R.Contains(p) && it.Kind != Kind.Sep && it.Kind != Kind.Times && it.Kind != Kind.SmallIcon && (it.Kind != Kind.Value || IsEnabled(it.Id))) return it;
             return null;
         }
 
@@ -1323,7 +2090,7 @@ namespace Copixy
         void UpdateCursor(Point p)
         {
             Cursor c;
-            if (OnToolbar(p)) c = Cursors.Default;
+            if (OnToolbar(p)) { var vi = HitItem(p); c = vi != null && vi.Kind == Kind.Value ? Cursors.IBeam : Cursors.Default; }
             else if (!hasSel) c = Cursors.Cross;
             else if (spaceHeld || drag == DragMode.Move) c = Cursors.SizeAll;
             else if (ObjectsInteractive && IsLive(hoverObj) && hoverObj != editing && ObjCloseRect(hoverObj).Contains(p)) c = Cursors.Hand;
@@ -1349,7 +2116,8 @@ namespace Copixy
             if (e.Button == MouseButtons.Right)
             {
                 if (drag != DragMode.None) return;
-                if (toolsMenuOpen) { SetMenuOpen(false); return; }
+                if (popup != null) { ClosePopup(); return; }
+                if (tool == Tool.Polyline && cur is PolylineShape) { FinishPolyline(); return; }
                 if (zoomSticky) { SetZoomSticky(false); return; }   // exit the magnifier; the previous tool stays active
                 if (editing != null) { CommitText(); Redraw(true); return; }
                 if (!hasSel) { Close(); return; }
@@ -1359,26 +2127,38 @@ namespace Copixy
             }
             if (e.Button != MouseButtons.Left) return;
 
-            if (toolsMenuOpen)
+            if (popup != null)
             {
-                if (menuRect.Contains(p))
+                if (popup.R.Contains(p))
                 {
-                    for (int i = 0; i < DrawTools.Length; i++)
-                        if (MenuRowRect(i).Contains(p)) { SetTool(DrawTools[i].T); break; }
+                    popup.Pressed = PopupRowAt(p);
+                    Invalidate(Rectangle.Inflate(popup.R, 2, 2));
                     return;
                 }
                 var hb = HitItem(p);
-                if (hb == null || hb.Id != "tools") { SetMenuOpen(false); return; }   // click outside — just close
+                if (hb == null || hb != popup.Anchor) { ClosePopup(); if (hb == null) return; }   // click outside — just close
+            }
+
+            if (CoordsEditable && (coordX.Contains(p) || coordY.Contains(p)))
+            {
+                string id = coordX.Contains(p) ? "x" : "y";
+                if (focusField != null && focusField != id) ApplyField();
+                FocusField(id);
+                return;
             }
 
             var it = HitItem(p);
-            if (focusField != null && (it == null || it.Kind != Kind.Field)) ApplyField();
+            if (focusField != null && (it == null || (it.Kind != Kind.Field && it.Kind != Kind.Value))) ApplyField();
+            if (it != null)
+            {
+                pressedItem = it;
+                Invalidate(Rectangle.Inflate(it.R, 2, 2));
+            }
             if (it != null && it.Id == "tools")
             {
                 tipShow = false;
-                if (ChevronRect(it).Contains(p)) { SetMenuOpen(!toolsMenuOpen); return; }
                 // icon: quick click selects the last tool, long press opens the menu
-                if (toolsMenuOpen) SetMenuOpen(false);
+                if (popup != null) ClosePopup();
                 toolsPress = true;
                 longPress.Stop();
                 longPress.Start();
@@ -1427,10 +2207,11 @@ namespace Copixy
                 drag = DragMode.Create;
                 hasSel = true;
                 sel = new Rectangle(p, Size.Empty);
-                hintRect = Rectangle.Empty;
                 Redraw(true);
                 return;
             }
+
+            if (tool == Tool.Polyline && (cur is PolylineShape || sel.Contains(p))) { PolylineClick(p); return; }
 
             int h = HitHandle(p);
             if (h >= 0) { drag = DragMode.Resize; handle = h; Redraw(true); return; }
@@ -1467,20 +2248,31 @@ namespace Copixy
                 Invalidate(EraserCursorRect(lastMouse));
                 Invalidate(EraserCursorRect(p));
             }
+            if (S.Precision && p != lastMouse)
+            {
+                InvalidatePrecision(lastMouse);
+                InvalidatePrecision(p);
+            }
             lastMouse = p;
             if (ZoomActive) SyncLoupe();
-            if (drag != DragMode.None) { DragTo(p); return; }
-
-            if (!hasSel) { UpdateHint(p); UpdateCursor(p); return; }
-
-            if (toolsMenuOpen)
+            if (CoordsVisible)
             {
-                int mh = -1;
-                if (menuRect.Contains(p))
-                    for (int i = 0; i < DrawTools.Length; i++) if (MenuRowRect(i).Contains(p)) mh = i;
-                if (mh != menuHover) { menuHover = mh; Invalidate(Rectangle.Inflate(menuRect, 2, 2)); }
-                if (menuRect.Contains(p)) { if (Cursor != Cursors.Default) Cursor = Cursors.Default; return; }
+                string ch = CoordsEditable ? (coordX.Contains(p) ? "x" : coordY.Contains(p) ? "y" : null) : null;
+                if (ch != coordHot) { coordHot = ch; Invalidate(Rectangle.Inflate(Rectangle.Union(coordX, coordY), 4, 4)); }
+                if (CoordsOfCursor) RefreshCoords();
             }
+            if (drag != DragMode.None) { DragTo(p); return; }
+            if (coordHot != null) { Cursor = Cursors.Default; return; }
+
+            if (!hasSel) { UpdateCursor(p); return; }
+
+            if (popup != null)
+            {
+                int mh = PopupRowAt(p);
+                if (mh != popup.Hover) { popup.Hover = mh; Invalidate(Rectangle.Inflate(popup.R, 2, 2)); }
+                if (popup.R.Contains(p)) { if (Cursor != Cursors.Default) Cursor = Cursors.Default; return; }
+            }
+            if (tool == Tool.Polyline && cur is PolylineShape && !OnToolbar(p)) { UpdatePolyline(p); UpdateCursor(p); return; }
 
             if (ObjectsInteractive && !OnToolbar(p))
             {
@@ -1490,9 +2282,6 @@ namespace Copixy
             else SetHoverObj(null);
 
             var it = HitItem(p);
-            bool hc = it != null && it.Id == "tools" && ChevronRect(it).Contains(p);
-            if (hc != hoverChevron && it != null && it == hover) Invalidate(Rectangle.Inflate(it.R, 2, 2));
-            hoverChevron = hc;
             if (it != hover)
             {
                 hover = it;
@@ -1514,11 +2303,30 @@ namespace Copixy
         protected override void OnMouseUp(MouseEventArgs e)
         {
             base.OnMouseUp(e);
+            if (e.Button == MouseButtons.Left && pressedItem != null)
+            {
+                Invalidate(Rectangle.Inflate(pressedItem.R, 2, 2));
+                pressedItem = null;
+            }
+            if (e.Button == MouseButtons.Left && popup != null && popup.Pressed >= 0)
+            {
+                int i = popup.Pressed;
+                popup.Pressed = -1;
+                if (i == PopupRowAt(e.Location))
+                {
+                    var act = popup.Rows[i].Click;
+                    popup = null;
+                    Redraw(true);
+                    if (act != null) act();
+                }
+                else Invalidate(Rectangle.Inflate(popup.R, 2, 2));
+                return;
+            }
             if (e.Button == MouseButtons.Left && toolsPress)
             {
                 toolsPress = false;
                 longPress.Stop();
-                SetTool(lastDrawTool);
+                SetTool(ToolsButtonTool());
                 return;
             }
             if (e.Button != MouseButtons.Left || drag == DragMode.None) return;
@@ -1555,6 +2363,7 @@ namespace Copixy
         protected override void OnMouseDoubleClick(MouseEventArgs e)
         {
             base.OnMouseDoubleClick(e);
+            if (e.Button == MouseButtons.Left && cur is PolylineShape) { FinishPolyline(); return; }
             if (e.Button == MouseButtons.Left && hasSel && tool == Tool.None && editing == null && ObjectAt(e.Location) == null && sel.Contains(e.Location) && HitItem(e.Location) == null && HitHandle(e.Location) < 0)
                 Copy();
         }
@@ -1562,9 +2371,17 @@ namespace Copixy
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
+            if (popup != null && popup.Scrolls && popup.R.Contains(e.Location))
+            {
+                popup.ScrollY -= Math.Sign(e.Delta) * Sc(Z(32, 28)) * 3;
+                LayoutPopup();
+                popup.Hover = PopupRowAt(e.Location);
+                Invalidate(Rectangle.Inflate(popup.R, Sc(20), Sc(20)));
+                return;
+            }
             if (!hasSel || (tool == Tool.None && !propOpen)) return;
             int d = e.Delta > 0 ? 1 : -1;
-            if (tool == Tool.Text) ChangeTextSize(d * 2);
+            if (tool == Tool.Text) ChangeTextSize(d * TextStep);
             else if (tool == Tool.Eraser) ChangeEraser(d * 2);
             else ChangeThickness(d);
         }
@@ -1605,9 +2422,20 @@ namespace Copixy
                 }
 
                 case DragMode.Resize:
-                    sel = Rectangle.Intersect(ResizeRect(selStart, handle, p.X - dragStart.X, p.Y - dragStart.Y, shift, alt), client);
+                {
+                    int rdx = p.X - dragStart.X, rdy = p.Y - dragStart.Y;
+                    bool side = handle == 1 || handle == 3 || handle == 5 || handle == 7;
+                    if (shift && side)
+                    {
+                        // Shift on a side: the size changes in steps of the nudge amount (Settings → Nudge)
+                        int n = Math.Max(1, S.Nudge);
+                        rdx = (int)Math.Round(rdx / (double)n) * n;
+                        rdy = (int)Math.Round(rdy / (double)n) * n;
+                    }
+                    sel = Rectangle.Intersect(ResizeRect(selStart, handle, rdx, rdy, shift, alt), client);
                     Redraw(true);
                     break;
+                }
 
                 case DragMode.MoveStamp:
                     if (dragObj != null)
@@ -1683,8 +2511,8 @@ namespace Copixy
                     er.Points.Add(p);
                     cur = er;
                     break;
-                case Tool.Rect: cur = new BoxShape { R = new RectangleF(p, SizeF.Empty), Dashed = S.Dashed, Color = c, Width = w }; break;
-                case Tool.Ellipse: cur = new BoxShape { R = new RectangleF(p, SizeF.Empty), Ellipse = true, Dashed = S.Dashed, Color = c, Width = w }; break;
+                case Tool.Rect: cur = new BoxShape { R = new RectangleF(p, SizeF.Empty), Dashed = S.Dashed, Filled = S.Filled, Color = c, Width = w }; break;
+                case Tool.Ellipse: cur = new BoxShape { R = new RectangleF(p, SizeF.Empty), Ellipse = true, Dashed = S.Dashed, Filled = S.Filled, Color = c, Width = w }; break;
                 case Tool.Pencil:
                     var ps = new PencilShape { Color = c, Width = w };
                     ps.Points.Add(p);
@@ -1722,6 +2550,59 @@ namespace Copixy
             }
         }
 
+        // ---------- polyline ----------
+
+        /// <summary>Left click: start the polyline or fix the current vertex and begin the next segment.</summary>
+        void PolylineClick(Point p)
+        {
+            var pl = cur as PolylineShape;
+            if (pl == null)
+            {
+                pl = new PolylineShape { Dashed = S.Dashed, Arrow = S.LineArrow, Color = S.DrawColor, Width = S.Thickness, Opacity = S.Opacity / 100f, Mode = S.Blend };
+                pl.Points.Add(p);
+                pl.Points.Add(p);
+                cur = pl;
+            }
+            else
+            {
+                PointF last = pl.Points[pl.Points.Count - 1];
+                PointF prev = pl.Points[pl.Points.Count - 2];
+                if (Math.Abs(last.X - prev.X) + Math.Abs(last.Y - prev.Y) >= 2) pl.Points.Add(last);
+            }
+            Invalidate(sel);
+        }
+
+        void UpdatePolyline(Point p)
+        {
+            var pl = cur as PolylineShape;
+            if (pl == null) return;
+            PointF a = pl.Points[pl.Points.Count - 2];
+            PointF b = p;
+            if ((ModifierKeys & Keys.Shift) != 0)
+            {
+                double dx = p.X - a.X, dy = p.Y - a.Y, len = Math.Sqrt(dx * dx + dy * dy);
+                double ang = Math.Round(Math.Atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+                b = new PointF((float)(a.X + len * Math.Cos(ang)), (float)(a.Y + len * Math.Sin(ang)));
+            }
+            pl.Points[pl.Points.Count - 1] = b;
+            Invalidate(sel);
+        }
+
+        /// <summary>Right click / Enter / double click: keep the fixed vertices and finish.</summary>
+        void FinishPolyline()
+        {
+            var pl = cur as PolylineShape;
+            if (pl == null) return;
+            cur = null;
+            // drop the rubber-band segment and duplicate vertices
+            if (pl.Points.Count > 2) pl.Points.RemoveAt(pl.Points.Count - 1);
+            for (int i = pl.Points.Count - 1; i > 0; i--)
+                if (Math.Abs(pl.Points[i].X - pl.Points[i - 1].X) + Math.Abs(pl.Points[i].Y - pl.Points[i - 1].Y) < 1) pl.Points.RemoveAt(i);
+            if (pl.Points.Count >= 2) AddShape(pl);
+            Invalidate(sel);
+            Redraw(true);
+        }
+
         // ---------- text ----------
 
         void StartText(Point p)
@@ -1743,10 +2624,12 @@ namespace Copixy
             editing = t;
             editingNew = false;
             editOrigText = t.Text;
+            t.CaretAt = -1;   // caret at the end
             // the toolbar shows this text's properties
             S.DrawColor = t.Color;
             S.TextSize = (int)Math.Round(t.Size);
             S.TextWeight = t.Weight;
+            if (!string.IsNullOrEmpty(t.Family)) S.FontFamily = t.Family;
             S.Opacity = (int)Math.Round(t.Opacity * 100);
             S.Blend = t.Mode;
             tool = Tool.Text;
@@ -1775,7 +2658,7 @@ namespace Copixy
         void CancelText()
         {
             if (editing == null) return;
-            if (!editingNew) editing.Text = editOrigText;
+            if (!editingNew) { editing.Text = editOrigText; editing.CaretAt = -1; }
             editing = null;
             caretTimer.Stop();
             MarkDirty();
@@ -1826,12 +2709,23 @@ namespace Copixy
             Keys k = keyData & Keys.KeyCode;
             bool ctrl = (keyData & Keys.Control) != 0, shift = (keyData & Keys.Shift) != 0, alt = (keyData & Keys.Alt) != 0;
 
+            // --- font menu: arrows, Enter, type to jump (before text editing gets the keys) ---
+            if (popup != null && popup.Id == "font" && !ctrl && !alt && k != Keys.Escape && FontMenuKey(k)) return true;
+
+            // --- polyline in progress: Enter / Esc finish it ---
+            if (cur is PolylineShape && (k == Keys.Enter || k == Keys.Escape)) { FinishPolyline(); return true; }
+
             // --- size input ---
             if (focusField != null)
             {
                 int digit = -1;
                 if (k >= Keys.D0 && k <= Keys.D9 && !shift) digit = k - Keys.D0;
                 if (k >= Keys.NumPad0 && k <= Keys.NumPad9) digit = k - Keys.NumPad0;
+                bool xy = focusField == "x" || focusField == "y";
+                if (xy && (k == Keys.OemMinus || k == Keys.Subtract) && (fieldFresh || fieldText.Length == 0))
+                {
+                    fieldText = "-"; fieldFresh = false; Redraw(); return true;   // monitors left of / above the primary one
+                }
                 if (digit >= 0)
                 {
                     if (fieldFresh) fieldText = "";
@@ -1849,7 +2743,8 @@ namespace Copixy
                         ApplyField(); return true;
                     case Keys.Tab:
                     {
-                        string next = focusField == "w" ? "h" : "w";
+                        if (IsValueField(focusField)) { ApplyField(); return true; }
+                        string next = focusField == "w" ? "h" : focusField == "h" ? "w" : focusField == "x" ? "y" : "x";
                         ApplyField(); FocusField(next); return true;
                     }
                     case Keys.Escape:
@@ -1859,7 +2754,7 @@ namespace Copixy
                     {
                         int v; int.TryParse(fieldText, out v);
                         v += (k == Keys.Up ? 1 : -1) * (shift ? 10 : 1);
-                        fieldText = Math.Max(1, v).ToString(); fieldFresh = false;
+                        fieldText = (focusField == "x" || focusField == "y" ? v : Math.Max(1, v)).ToString(); fieldFresh = false;
                         string f = focusField; ApplyField(); FocusField(f); fieldFresh = false;
                         return true;
                     }
@@ -1871,25 +2766,38 @@ namespace Copixy
             if (editing != null)
             {
                 if (k == Keys.Escape || (k == Keys.Enter && ctrl)) { CommitText(); Redraw(true); return true; }
-                if (k == Keys.Enter) { editing.Text += "\n"; Invalidate(sel); return true; }
+                if (k == Keys.Enter) { InsertText("\n"); return true; }
                 if (k == Keys.Back)
                 {
-                    if (editing.Text.Length > 0)
+                    int ci = editing.CaretIndex;
+                    if (ci > 0)
                     {
-                        if (ctrl)
-                        {
-                            string t = editing.Text.TrimEnd(' ');
-                            int i = t.LastIndexOfAny(new[] { ' ', '\n' });
-                            editing.Text = i < 0 ? "" : t.Substring(0, i + 1);
-                        }
-                        else editing.Text = editing.Text.Substring(0, editing.Text.Length - 1);
+                        int from = ctrl ? WordLeft(ci) : ci - 1;
+                        editing.Text = editing.Text.Remove(from, ci - from);
+                        editing.CaretAt = from;
                     }
-                    Invalidate(sel); return true;
+                    CaretMoved(); return true;
+                }
+                if (k == Keys.Delete)
+                {
+                    int ci = editing.CaretIndex;
+                    if (ci < editing.Text.Length)
+                    {
+                        int to = ctrl ? WordRight(ci) : ci + 1;
+                        editing.Text = editing.Text.Remove(ci, to - ci);
+                        editing.CaretAt = ci;
+                    }
+                    CaretMoved(); return true;
+                }
+                // caret: ← → (Ctrl: by word), ↑ ↓ (by line), Home / End (Ctrl: the whole text)
+                if (k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down || k == Keys.Home || k == Keys.End)
+                {
+                    MoveCaret(k, ctrl); return true;
                 }
                 if (ctrl && k == Keys.V)
                 {
-                    try { if (Clipboard.ContainsText()) editing.Text += Clipboard.GetText().Replace("\r\n", "\n").Replace('\r', '\n'); } catch { }
-                    Invalidate(sel); return true;
+                    try { if (Clipboard.ContainsText()) InsertText(Clipboard.GetText().Replace("\r\n", "\n").Replace('\r', '\n')); } catch { }
+                    return true;
                 }
                 if (ctrl && k == Keys.Z) { CancelText(); return true; }
                 return base.ProcessCmdKey(ref msg, keyData);
@@ -1897,11 +2805,12 @@ namespace Copixy
 
             if (k == Keys.Escape)
             {
-                if (toolsMenuOpen) { SetMenuOpen(false); return true; }
+                if (popup != null) { ClosePopup(); return true; }
                 if (zoomSticky) { SetZoomSticky(false); return true; }
                 if (drag != DragMode.None) { CancelDrag(); return true; }
                 Close(); return true;
             }
+            if (S.Precision && !ZoomActive && PrecLabelVisible && !ctrl && !alt && k == Keys.X && editing == null && focusField == null) { CopyPrecisionColor(); return true; }
             if (drag != DragMode.None) return base.ProcessCmdKey(ref msg, keyData);
 
             if (ctrl && k == Keys.C) { Copy(); return true; }
@@ -1922,8 +2831,13 @@ namespace Copixy
                 switch (k)
                 {
                     case Keys.L: t = Tool.Line; break;
+                    case Keys.N: t = Tool.Polyline; break;
+                    case Keys.F:
+                        if (tool != Tool.Rect && tool != Tool.Ellipse) { S.Filled = true; SetTool(Tool.Rect); }
+                        else { S.Filled = !S.Filled; Redraw(true); }
+                        return true;
                     case Keys.D:
-                        if (tool != Tool.Line && tool != Tool.Rect && tool != Tool.Ellipse) { S.Dashed = true; SetTool(Tool.Line); }
+                        if (tool != Tool.Line && tool != Tool.Polyline && tool != Tool.Rect && tool != Tool.Ellipse) { S.Dashed = true; SetTool(Tool.Line); }
                         else { S.Dashed = !S.Dashed; Redraw(true); }
                         return true;
                     case Keys.P: t = Tool.Pencil; break;
@@ -1935,7 +2849,7 @@ namespace Copixy
                     case Keys.H: t = Tool.Hand; break;
                     case Keys.M: case Keys.V: SetTool(Tool.None); return true;
                     case Keys.A:
-                        if (tool != Tool.Line) { S.LineArrow = true; SetTool(Tool.Line); }
+                        if (tool != Tool.Line && tool != Tool.Polyline) { S.LineArrow = true; SetTool(Tool.Line); }
                         else { S.LineArrow = !S.LineArrow; Redraw(true); }
                         return true;
                     default: isTool = false; break;
@@ -1952,7 +2866,7 @@ namespace Copixy
 
             if (hasSel && (k == Keys.Left || k == Keys.Right || k == Keys.Up || k == Keys.Down))
             {
-                int step = shift ? 10 : 1;
+                int step = shift ? Math.Max(1, S.Nudge) : 1;   // Shift: the nudge amount (Settings → Nudge)
                 int dx = k == Keys.Left ? -step : k == Keys.Right ? step : 0;
                 int dy = k == Keys.Up ? -step : k == Keys.Down ? step : 0;
                 Rectangle c = ClientRectangle;
@@ -1979,11 +2893,80 @@ namespace Copixy
             base.OnKeyPress(e);
             if (editing != null && e.KeyChar >= ' ')
             {
-                editing.Text += e.KeyChar;
-                caretOn = true;
-                Invalidate(sel);
+                InsertText(e.KeyChar.ToString());
                 e.Handled = true;
             }
+        }
+
+        // ---- text caret ----
+
+        void InsertText(string s)
+        {
+            int ci = editing.CaretIndex;
+            editing.Text = editing.Text.Insert(ci, s);
+            editing.CaretAt = ci + s.Length;
+            CaretMoved();
+        }
+
+        void CaretMoved()
+        {
+            caretOn = true;
+            caretTimer.Stop(); caretTimer.Start();   // keep the caret visible while typing / moving
+            Invalidate(sel);
+        }
+
+        int WordLeft(int i)
+        {
+            string t = editing.Text;
+            while (i > 0 && char.IsWhiteSpace(t[i - 1])) i--;
+            while (i > 0 && !char.IsWhiteSpace(t[i - 1])) i--;
+            return i;
+        }
+
+        int WordRight(int i)
+        {
+            string t = editing.Text;
+            while (i < t.Length && !char.IsWhiteSpace(t[i])) i++;
+            while (i < t.Length && char.IsWhiteSpace(t[i]) && t[i] != '\n') i++;
+            return i;
+        }
+
+        void MoveCaret(Keys k, bool ctrl)
+        {
+            string t = editing.Text;
+            int ci = editing.CaretIndex;
+            int lineStart = t.LastIndexOf('\n', Math.Max(0, ci - 1)) + 1;
+            if (ci == 0) lineStart = 0;
+            int lineEnd = t.IndexOf('\n', ci); if (lineEnd < 0) lineEnd = t.Length;
+            switch (k)
+            {
+                case Keys.Left: ci = ctrl ? WordLeft(ci) : Math.Max(0, ci - 1); break;
+                case Keys.Right: ci = ctrl ? WordRight(ci) : Math.Min(t.Length, ci + 1); break;
+                case Keys.Home: ci = ctrl ? 0 : lineStart; break;
+                case Keys.End: ci = ctrl ? t.Length : lineEnd; break;
+                case Keys.Up:
+                case Keys.Down:
+                {
+                    // same horizontal position on the line above / below
+                    int ts, te;
+                    if (k == Keys.Up) { if (lineStart == 0) { ci = 0; break; } te = lineStart - 1; ts = t.LastIndexOf('\n', Math.Max(0, te - 1)) + 1; if (te == 0) ts = 0; }
+                    else { if (lineEnd >= t.Length) { ci = t.Length; break; } ts = lineEnd + 1; te = t.IndexOf('\n', ts); if (te < 0) te = t.Length; }
+                    using (var g = CreateGraphics())
+                    {
+                        float x = editing.TextWidth(g, t.Substring(lineStart, ci - lineStart));
+                        int best = ts; float bestD = float.MaxValue;
+                        for (int j = ts; j <= te; j++)
+                        {
+                            float d = Math.Abs(editing.TextWidth(g, t.Substring(ts, j - ts)) - x);
+                            if (d < bestD) { bestD = d; best = j; }
+                        }
+                        ci = best;
+                    }
+                    break;
+                }
+            }
+            editing.CaretAt = ci;
+            CaretMoved();
         }
 
         void CancelDrag()
@@ -2001,7 +2984,6 @@ namespace Copixy
             }
             else sel = selStart;
             drag = DragMode.None;
-            if (!hasSel) UpdateHint(lastMouse);
             Redraw(true);
         }
 
@@ -2012,10 +2994,13 @@ namespace Copixy
         void SetTool(Tool t)
         {
             CommitText();
+            FinishPolyline();
+            if (zoomSticky) SetZoomSticky(false);   // picking a tool ends the magnifier (the precision cursor comes back)
+            if (DrawToolIndex(t) >= 0 && !BarTools().Contains(t))
+                slotTool = S.IsToolShown(t) ? Tool.None : t;   // a menu tool takes the slot next to the chevron; the replaced one gets it back
             tool = t;
             if (DrawToolIndex(t) >= 0) lastDrawTool = t;
-            toolsMenuOpen = false;
-            menuHover = -1;
+            popup = null;
             if (t != Tool.None) propOpen = false;
             Redraw(true);
             UpdateCursor(PointToClient(Cursor.Position));
@@ -2025,7 +3010,13 @@ namespace Copixy
         {
             tipShow = false;
             string id = it.Id;
-            if (it.Kind == Kind.Field) { FocusField(id); return; }
+            if (it.Kind == Kind.Field || it.Kind == Kind.Value)
+            {
+                // W / H, and the stepper values (text size, thickness, eraser, opacity): click and type
+                if (focusField != null && focusField != id) ApplyField();
+                FocusField(id);
+                return;
+            }
             if (id.StartsWith("t:"))
             {
                 var t = (Tool)Enum.Parse(typeof(Tool), id.Substring(2));
@@ -2038,6 +3029,13 @@ namespace Copixy
                     if (tool == Tool.None) propOpen = !propOpen;
                     break;
                 case "tools": SetMenuOpen(!toolsMenuOpen); return;
+                case "toolsChev": OpenPopup("tools", it); return;
+                case "palette": OpenPopup("palette", it); return;
+                case "cur": OpenPopup("palette", it); return;
+                case "presets": OpenPopup("presets", it); return;
+                case "weight": OpenPopup("weight", it); return;
+                case "font": OpenPopup("font", it); return;
+                case "filled": S.Filled = !S.Filled; break;
                 case "zoom": SetZoomSticky(!zoomSticky); return;
                 case "undo": Undo(); return;
                 case "redo": Redo(); return;
@@ -2065,22 +3063,13 @@ namespace Copixy
                 case "cs0": case "cs1": case "cs2": S.CursorSize = id[2] - '0'; break;
                 case "op-": SetOpacity(S.Opacity - 10); return;
                 case "op+": SetOpacity(S.Opacity + 10); return;
-                case "blend": ShowBlendMenu(it); return;
+                case "blend": OpenPopup("blend", it); return;
                 case "er-": ChangeEraser(-2); return;
                 case "er+": ChangeEraser(2); return;
                 case "th-": ChangeThickness(-1); return;
                 case "th+": ChangeThickness(1); return;
-                case "size-": ChangeTextSize(-2); return;
-                case "size+": ChangeTextSize(2); return;
-                case "weight":
-                {
-                    int[] ws = { 300, 400, 500, 600, 700 };
-                    int i = Array.IndexOf(ws, S.TextWeight);
-                    S.TextWeight = ws[(i + 1) % ws.Length];
-                    if (editing != null) editing.Weight = S.TextWeight;
-                    Invalidate(sel);
-                    break;
-                }
+                case "size-": ChangeTextSize(-TextStep); return;
+                case "size+": ChangeTextSize(TextStep); return;
             }
             Redraw(true);
         }
@@ -2132,7 +3121,7 @@ namespace Copixy
             foreach (BlendMode m in Enum.GetValues(typeof(BlendMode)))
             {
                 var mode = m;
-                var mi = new ToolStripMenuItem(Compositor.Name(m)) { Checked = S.Blend == m };
+                var mi = new ToolStripMenuItem(BlendLabel(m)) { Checked = S.Blend == m };
                 mi.Click += delegate { SetBlend(mode); };
                 menu.Items.Add(mi);
                 if (m == BlendMode.Normal || m == BlendMode.SoftLight || m == BlendMode.Lighten) menu.Items.Add(new ToolStripSeparator());
@@ -2151,6 +3140,9 @@ namespace Copixy
             Invalidate(sel);
         }
 
+        /// <summary>Text size step for − / + and the wheel: 1, with Shift 10.</summary>
+        static int TextStep { get { return (ModifierKeys & Keys.Shift) != 0 ? 10 : 1; } }
+
         void ChangeTextSize(int d)
         {
             S.TextSize = Settings.Clamp(S.TextSize + d, 8, 200);
@@ -2161,7 +3153,7 @@ namespace Copixy
         void FocusField(string id)
         {
             focusField = id;
-            fieldText = (id == "w" ? sel.Width : sel.Height).ToString();
+            fieldText = (IsValueField(id) ? ValueOf(id) : id == "w" ? sel.Width : id == "h" ? sel.Height : id == "x" ? sel.X + vs.X : sel.Y + vs.Y).ToString();
             fieldFresh = true;
             Redraw();
         }
@@ -2170,7 +3162,24 @@ namespace Copixy
         {
             if (focusField == null) return;
             int v;
-            if (int.TryParse(fieldText, out v) && v > 0)
+            if (IsValueField(focusField))
+            {
+                if (int.TryParse(fieldText, out v)) SetValue(focusField, v);   // clamped to the stepper's range
+                focusField = null;
+                Redraw(true);
+                return;
+            }
+            if ((focusField == "x" || focusField == "y") && int.TryParse(fieldText, out v))
+            {
+                // move the frame: its top-left corner goes to the typed screen position (kept inside the screens)
+                Rectangle c = ClientRectangle;
+                int nx = focusField == "x" ? v - vs.X : sel.X, ny = focusField == "y" ? v - vs.Y : sel.Y;
+                nx = Math.Max(c.Left, Math.Min(nx, c.Right - sel.Width));
+                ny = Math.Max(c.Top, Math.Min(ny, c.Bottom - sel.Height));
+                sel = new Rectangle(nx, ny, sel.Width, sel.Height);
+                Invalidate();
+            }
+            else if (int.TryParse(fieldText, out v) && v > 0)
             {
                 Rectangle c = ClientRectangle;
                 if (focusField == "w")
@@ -2188,6 +3197,148 @@ namespace Copixy
             }
             focusField = null;
             Redraw(true);
+        }
+
+        /// <summary>Stepper values that can be typed: text size, thickness, eraser size, opacity.</summary>
+        static bool IsValueField(string id) { return id == "size" || id == "th" || id == "er" || id == "op"; }
+
+        int ValueOf(string id)
+        {
+            return id == "size" ? S.TextSize : id == "th" ? S.Thickness : id == "er" ? S.EraserSize : S.Opacity;
+        }
+
+        void SetValue(string id, int v)
+        {
+            switch (id)
+            {
+                case "size": ChangeTextSize(v - S.TextSize); break;   // 8…200
+                case "th": ChangeThickness(v - S.Thickness); break;   // 1…40
+                case "er": ChangeEraser(v - S.EraserSize); break;     // 4…200
+                case "op": SetOpacity(v); break;                      // 10…100
+            }
+        }
+
+        /// <summary>Resize the frame to a preset size, keeping its top-left corner where possible.</summary>
+        void ApplyPresetSize(Size z)
+        {
+            Rectangle c = ClientRectangle;
+            int w = Math.Min(z.Width, c.Width), h = Math.Min(z.Height, c.Height);
+            int x = Math.Max(c.Left, Math.Min(sel.X, c.Right - w));
+            int y = Math.Max(c.Top, Math.Min(sel.Y, c.Bottom - h));
+            sel = new Rectangle(x, y, w, h);
+            Invalidate();
+            Redraw(true);
+        }
+
+        // ---------- fonts (text toolbar) ----------
+
+        void AddFontRow(Popup p, string f)
+        {
+            string ff = f;
+            p.Rows.Add(new PRow { Text = f, Family = f, Checked = string.Equals(S.FontFamily, f, StringComparison.OrdinalIgnoreCase), Click = () => UseFont(ff) });
+        }
+
+        string typeAhead = "";
+        DateTime typeAheadAt;
+
+        /// <summary>Font menu keys: ↑ ↓ PgUp PgDn move, Enter picks, letters jump to the first font that starts with them.</summary>
+        bool FontMenuKey(Keys k)
+        {
+            var p = popup;
+            int first = p.Rows.FindIndex(r => r.Divider) + 1;   // the A–Z list
+            int i = p.Hover;
+            Func<int, int, int> step = (from, d) =>
+            {
+                int j = from;
+                do { j += d; } while (j >= 0 && j < p.Rows.Count && p.Rows[j].Divider);
+                return Math.Max(0, Math.Min(p.Rows.Count - 1, j < 0 ? 0 : j));
+            };
+            int page = Math.Max(1, p.MaxRows - 1);
+            switch (k)
+            {
+                case Keys.Down: i = i < 0 ? 0 : step(i, 1); break;
+                case Keys.Up: i = i < 0 ? 0 : step(i, -1); break;
+                case Keys.PageDown: for (int n = 0; n < page; n++) i = step(Math.Max(i, 0), 1); break;
+                case Keys.PageUp: for (int n = 0; n < page; n++) i = step(Math.Max(i, 0), -1); break;
+                case Keys.Home: i = 0; break;
+                case Keys.End: i = p.Rows.Count - 1; break;
+                case Keys.Enter:
+                    if (i >= 0 && p.Rows[i].Click != null) { var a = p.Rows[i].Click; ClosePopup(); a(); }
+                    return true;
+                default:
+                {
+                    char c;
+                    if (k >= Keys.A && k <= Keys.Z) c = (char)('a' + (k - Keys.A));
+                    else if (k >= Keys.D0 && k <= Keys.D9) c = (char)('0' + (k - Keys.D0));
+                    else if (k == Keys.Space) c = ' ';
+                    else return false;
+                    if ((DateTime.Now - typeAheadAt).TotalSeconds > 1) typeAhead = "";
+                    typeAheadAt = DateTime.Now;
+                    typeAhead += c;
+                    for (int j = first; j < p.Rows.Count; j++)
+                        if (p.Rows[j].Text.StartsWith(typeAhead, StringComparison.OrdinalIgnoreCase)) { i = j; break; }
+                    break;
+                }
+            }
+            if (i >= 0)
+            {
+                p.Hover = i;
+                ScrollIntoView(p, i);
+            }
+            return true;
+        }
+
+        void ScrollIntoView(Popup p, int i)
+        {
+            var r = p.Rows[i].R;
+            int dy = r.Top < p.View.Top ? r.Top - p.View.Top : r.Bottom > p.View.Bottom ? r.Bottom - p.View.Bottom : 0;
+            if (dy != 0) { p.ScrollY += dy; LayoutPopup(); }
+            Invalidate(Rectangle.Inflate(p.R, Sc(20), Sc(20)));
+        }
+
+        /// <summary>Font menu: the current font, the recent ones, Inter (bundled) — up to 6, only installed ones.</summary>
+        List<string> FontMenuFamilies()
+        {
+            var l = new List<string>();
+            Action<string> add = f =>
+            {
+                f = (f ?? "").Trim();
+                if (f.Length > 0 && Res.HasFamily(f) && !l.Exists(x => string.Equals(x, f, StringComparison.OrdinalIgnoreCase))) l.Add(f);
+            };
+            add(S.FontFamily);
+            foreach (var f in (S.RecentFonts ?? "").Split(',')) if (l.Count < 5) add(f);
+            add("Inter");
+            return l;
+        }
+
+        /// <summary>Font for new text (and the text being edited); remembered among the recent fonts.</summary>
+        void UseFont(string family)
+        {
+            if (string.IsNullOrEmpty(family)) return;
+            S.FontFamily = family;
+            var recent = new List<string> { family };
+            foreach (var f in (S.RecentFonts ?? "").Split(','))
+            {
+                var t = f.Trim();
+                if (t.Length > 0 && recent.Count < 5 && !recent.Exists(x => string.Equals(x, t, StringComparison.OrdinalIgnoreCase))) recent.Add(t);
+            }
+            S.RecentFonts = string.Join(",", recent);
+            S.TextWeight = Res.NearestWeight(family, S.TextWeight);   // a font may have only Regular and Bold
+            if (editing != null) { editing.Family = family; editing.Weight = S.TextWeight; }
+            Invalidate(sel);
+            Redraw(true);
+        }
+
+        void EditPresets()
+        {
+            CommitText();
+            TopMost = false;
+            Ds.Sm = compact;
+            using (var f = new PresetsForm(S)) { f.TopMost = true; f.ShowDialog(this); }
+            TopMost = true;
+            Activate();
+            Redraw(true);
+            Invalidate();
         }
 
         void Undo()
@@ -2238,7 +3389,7 @@ namespace Copixy
                 try { Clipboard.SetDataObject(bmp, true, 10, 60); }
                 catch (Exception ex)
                 {
-                    MessageBox.Show(this, "Could not copy to clipboard:\n" + ex.Message, "Copixy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    MessageBox.Show(this, L.T("Could not copy to clipboard:") + "\n" + ex.Message, "Copixy", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                     return;
                 }
             }
@@ -2263,7 +3414,7 @@ namespace Copixy
             {
                 using (var dlg = new SaveFileDialog())
                 {
-                    dlg.Title = "Save screenshot";
+                    dlg.Title = L.T("Save screenshot");
                     dlg.InitialDirectory = folder;
                     dlg.FileName = name;
                     dlg.Filter = "PNG (*.png)|*.png|JPEG (*.jpg)|*.jpg";
@@ -2299,7 +3450,7 @@ namespace Copixy
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "Could not save the file:\n" + ex.Message, "Copixy", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                MessageBox.Show(this, L.T("Could not save the file:") + "\n" + ex.Message, "Copixy", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 

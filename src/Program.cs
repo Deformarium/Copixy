@@ -7,8 +7,8 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("Copixy")]
 [assembly: AssemblyDescription("Screen capture tool")]
 [assembly: AssemblyCompany("Deformarium")]
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyFileVersion("2.0.0.0")]
 
 namespace Copixy
 {

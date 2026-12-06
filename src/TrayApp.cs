@@ -26,21 +26,23 @@ namespace Copixy
         public TrayApp(EventWaitHandle wakeEvent, bool fromAutostart)
         {
             S = Settings.Load();
+            L.Init(S.Language);
+            Theme.For(S.Theme);
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
             hotkeys = new HotkeyWindow();
             hotkeys.Pressed += () => BeginCapture(0);
 
-            var menu = new ContextMenuStrip();
-            captureItem = new ToolStripMenuItem("Take screenshot", null, delegate { BeginCapture(200); });
+            menu = new ContextMenuStrip();
+            captureItem = MenuItem("Take screenshot", delegate { BeginCapture(200); });
             captureItem.Font = new Font(captureItem.Font, FontStyle.Bold);
             menu.Items.Add(captureItem);
-            menu.Items.Add(new ToolStripMenuItem("Open screenshots folder", null, delegate { OpenFolder(); }));
+            menu.Items.Add(MenuItem("Open screenshots folder", delegate { OpenFolder(); }));
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(new ToolStripMenuItem("Check for updates…", null, delegate { CheckForUpdates(true); }));
-            menu.Items.Add(new ToolStripMenuItem("Settings…", null, delegate { ShowSettings(null); }));
+            menu.Items.Add(MenuItem("Check for updates…", delegate { CheckForUpdates(true); }));
+            menu.Items.Add(MenuItem("Settings…", delegate { ShowSettings(null); }));
             menu.Items.Add(new ToolStripSeparator());
-            menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { ExitThread(); }));
+            menu.Items.Add(MenuItem("Exit", delegate { ExitThread(); }));
 
             tray = new NotifyIcon
             {
@@ -85,17 +87,32 @@ namespace Copixy
             }) { IsBackground = true };
             t.Start();
 
-            if (!fromAutostart && !S.StartInTray)
-                ui.Post(_ => ShowSettings(null), null);
-            else if (Settings.FirstRun || !hotkeyOk)
+            if (Settings.FirstRun || !hotkeyOk)
                 ShowStartupBalloon();
+        }
+
+        ContextMenuStrip menu;
+
+        /// <summary>Menu item whose English text (kept in Tag) is translated now and after a language change.</summary>
+        static ToolStripMenuItem MenuItem(string en, EventHandler click)
+        {
+            return new ToolStripMenuItem(L.T(en), null, click) { Tag = en };
+        }
+
+        void ApplyTexts()
+        {
+            foreach (ToolStripItem it in menu.Items)
+            {
+                var en = it.Tag as string;
+                if (en != null) it.Text = L.T(en);
+            }
         }
 
         void ShowStartupBalloon()
         {
             string msg = hotkeyOk
-                ? "Running in the system tray. Capture: " + S.HotkeyText + " or click the tray icon."
-                : "Could not register " + S.HotkeyText + " — it may be used by another program. Choose another one in Settings.";
+                ? L.F("Running in the system tray. Capture: {0} or click the tray icon.", S.HotkeyText)
+                : L.F("Could not register {0} — it may be used by another program. Choose another one in Settings.", S.HotkeyText);
             balloonUrl = null;
             tray.ShowBalloonTip(4000, "Copixy", msg, hotkeyOk ? ToolTipIcon.Info : ToolTipIcon.Warning);
         }
@@ -136,7 +153,7 @@ namespace Copixy
             catch (Exception ex)
             {
                 balloonUrl = null;
-                tray.ShowBalloonTip(3000, "Copixy", "Screen capture failed: " + ex.Message, ToolTipIcon.Error);
+                tray.ShowBalloonTip(3000, "Copixy", L.T("Screen capture failed:") + " " + ex.Message, ToolTipIcon.Error);
                 return;
             }
             capture = new CaptureForm(S, bmp, vs, owner => ShowSettings(owner), OnSaved);
@@ -148,7 +165,7 @@ namespace Copixy
         {
             lastSavedPath = path;
             balloonUrl = null;
-            tray.ShowBalloonTip(2500, "Saved", Path.GetFileName(path) + "\nClick to open the folder.", ToolTipIcon.None);
+            tray.ShowBalloonTip(2500, L.T("Saved"), Path.GetFileName(path) + "\n" + L.T("Click to open the folder."), ToolTipIcon.None);
         }
 
         /// <summary>Asks GitHub for the latest release. manual = user clicked the menu item (always report the result).</summary>
@@ -166,13 +183,13 @@ namespace Copixy
                     {
                         S.LastNotifiedVersion = r.Version;
                         balloonUrl = r.Url;
-                        tray.ShowBalloonTip(8000, "Copixy " + r.Version + " is available",
-                            "You have version " + AppInfo.Version + ". Click here to open the download page.", ToolTipIcon.Info);
+                        tray.ShowBalloonTip(8000, L.F("Copixy {0} is available", r.Version),
+                            L.F("You have version {0}. Click here to open the download page.", AppInfo.Version), ToolTipIcon.Info);
                     }
                     else if (manual)
                     {
                         balloonUrl = null;
-                        tray.ShowBalloonTip(4000, "Copixy is up to date", "You have the latest version (" + AppInfo.Version + ").", ToolTipIcon.Info);
+                        tray.ShowBalloonTip(4000, L.T("Copixy is up to date"), L.F("You have the latest version ({0}).", AppInfo.Version), ToolTipIcon.Info);
                     }
                     S.Save();
                 }
@@ -183,15 +200,15 @@ namespace Copixy
                     switch (r.Kind)
                     {
                         case Updater.Problem.Network:
-                            text = "No connection to GitHub. Check your internet connection and try again."; break;
+                            text = L.T("No connection to GitHub. Check your internet connection and try again."); break;
                         case Updater.Problem.NoRelease:
-                            text = "No published release found on GitHub. Click here to open the releases page."; break;
+                            text = L.T("No published release found on GitHub. Click here to open the releases page."); break;
                         case Updater.Problem.RateLimited:
-                            text = "GitHub is limiting requests right now. Try again in an hour."; break;
+                            text = L.T("GitHub is limiting requests right now. Try again in an hour."); break;
                         default:
-                            text = "GitHub returned an unexpected answer. Click here to open the releases page."; break;
+                            text = L.T("GitHub returned an unexpected answer. Click here to open the releases page."); break;
                     }
-                    tray.ShowBalloonTip(6000, "Couldn't check for updates", text, ToolTipIcon.Warning);
+                    tray.ShowBalloonTip(6000, L.T("Couldn't check for updates"), text, ToolTipIcon.Warning);
                 }
             }, null));
         }
@@ -217,6 +234,7 @@ namespace Copixy
                 else settingsForm.ShowDialog();
             }
             settingsForm = null;
+            ApplyTexts();   // the language may have changed
             if (AppInfo.LeaveRequested)
             {
                 AppInfo.LeaveRequested = false;
@@ -229,7 +247,7 @@ namespace Copixy
             if (!hotkeyOk)
             {
                 balloonUrl = null;
-                tray.ShowBalloonTip(4000, "Copixy", "Hotkey " + S.HotkeyText + " is used by another program. Choose another one.", ToolTipIcon.Warning);
+                tray.ShowBalloonTip(4000, "Copixy", L.F("Hotkey {0} is used by another program. Choose another one.", S.HotkeyText), ToolTipIcon.Warning);
             }
         }
 

@@ -1,0 +1,534 @@
+# Copixy — Русский
+# Пары: "@ " английский текст (ключ), "= " перевод. "\n" = перенос строки.
+
+# ---------- Settings ----------
+@ Copixy — Settings
+= Copixy — Настройки
+@ General
+= Общие
+@ Start with Windows
+= Запускать вместе с Windows
+@ Check for updates automatically (once a day, via GitHub)
+= Проверять обновления автоматически (раз в день, через GitHub)
+@ Show coordinates
+= Показывать координаты
+@ Hotkey
+= Горячая клавиша
+@ press new keys
+= нажмите новое сочетание
+@ Toolbar size
+= Размер панели
+@ Normal
+= Обычный
+@ Compact
+= Компактный
+@ Theme
+= Тема
+@ As in Windows
+= Как в Windows
+@ Light
+= Светлая
+@ Dark
+= Тёмная
+@ Outside area dim
+= Затемнение вокруг области
+@ Language
+= Язык
+@ Saving
+= Сохранение
+@ Folder
+= Папка
+@ Browse
+= Обзор
+@ Folder for screenshots
+= Папка для скриншотов
+@ Default format
+= Формат по умолчанию
+@ JPG quality
+= Качество JPG
+@ File name
+= Имя файла
+@ Append
+= Добавлять
+@ Number
+= Номер
+@ Date
+= Дата
+@ Time
+= Время
+@ Next #
+= След. №
+@ Example:
+= Пример:
+@ Ask for a file name when saving (Shift+click Save skips the dialog)
+= Спрашивать имя файла при сохранении (Shift+клик по «Сохранить» — без диалога)
+@ Tools
+= Инструменты
+@ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
+= Отметьте инструменты, которые всегда видны на панели; остальные уходят под шеврон. Перетаскивайте инструменты, чтобы изменить их порядок.
+@ Please select at least one tool
+= Выберите хотя бы один инструмент
+@ Text annotations
+= Текстовые надписи
+@ Font
+= Шрифт
+@ Magnifier
+= Лупа
+@ Zoom
+= Увеличение
+@ Size
+= Размер
+@ Precision cursor
+= Точный курсор
+@ Precision cursor: guides and a ×10 area at the cursor (X copies the color)
+= Точный курсор: направляющие и область ×10 у курсора (X копирует цвет)
+@ Pixel mesh in the precision area
+= Пиксельная сетка в области точного курсора
+@ Nudge
+= Шаг сдвига
+@ Nudge amount
+= Величина шага
+@ Shift + arrow keys move the capture area by this amount (with Ctrl they resize it). Hold Shift while dragging a side of the area to resize it in steps of this amount.
+= Shift + стрелки сдвигают область захвата на эту величину (с Ctrl — меняют её размер). Удерживайте Shift, перетаскивая сторону области, чтобы менять размер с этим шагом.
+@ Help
+= Справка
+@ About
+= О программе
+@ Support
+= Поддержать
+@ Reset
+= Сбросить
+@ Cancel
+= Отмена
+@ Save
+= Сохранить
+@ Close (Esc)
+= Закрыть (Esc)
+@ Add a modifier (Ctrl, Alt or Win) to a regular key,\notherwise it will stop working in other programs.
+= Добавьте к обычной клавише модификатор (Ctrl, Alt или Win),\nиначе она перестанет работать в других программах.
+
+# ---------- названия инструментов (подсказки в Settings → Tools) ----------
+@ Line
+= Линия
+@ Polyline
+= Ломаная
+@ Pencil
+= Карандаш
+@ Rectangle
+= Прямоугольник
+@ Ellipse
+= Эллипс
+@ Text
+= Текст
+@ Cursor
+= Курсор
+@ Hand
+= Рука
+@ click to show / hide, drag to reorder
+= щелчок: показать / скрыть, перетаскивание: порядок
+
+# ---------- Справка, О программе, Поддержать, трей ----------
+@ Copixy — Help
+= Copixy — Справка
+@ Action
+= Действие
+@ Shortcut
+= Сочетание
+@ Close
+= Закрыть
+@ Shortcuts
+= Сочетания клавиш
+@ About Copixy
+= О программе Copixy
+@ Version {0}
+= Версия {0}
+@ (portable)
+= (портативная)
+@ Created by {0}
+= Автор: {0}
+@ © {0} {1}. All rights reserved.
+= © {0} {1}. Все права защищены.
+@ Support Copixy
+= Поддержать Copixy
+@ Check for updates
+= Проверить обновления
+@ Interface font: Tahoma (part of Windows), Lato as a fallback.
+= Шрифт интерфейса: Tahoma (входит в Windows), запасной — Lato.
+@ Bundled fonts: Lato and Inter (text tool) — SIL Open Font License 1.1
+= Встроенные шрифты: Lato и Inter (текстовый инструмент) — SIL Open Font License 1.1
+@ Checking for updates…
+= Проверка обновлений…
+@ Copixy {0} is available — open the download page
+= Доступна версия Copixy {0} — открыть страницу загрузки
+@ You have the latest version ({0}).
+= У вас последняя версия ({0}).
+@ No connection to GitHub. Check your internet connection and try again.
+= Нет связи с GitHub. Проверьте подключение к интернету и попробуйте ещё раз.
+@ No published release found on GitHub.
+= На GitHub не найдено опубликованных версий.
+@ GitHub is limiting requests right now. Try again in an hour.
+= GitHub сейчас ограничивает запросы. Попробуйте через час.
+@ GitHub returned an unexpected answer. Try again later.
+= GitHub вернул неожиданный ответ. Попробуйте позже.
+@ Copixy is free and has no ads. If it saves you time, you can support its development.
+= Copixy бесплатна и без рекламы. Если она экономит вам время, вы можете поддержать её развитие.
+@ Open Boosty
+= Открыть Boosty
+@ One-time or monthly, by bank card
+= Разово или ежемесячно, банковской картой
+@ Crypto
+= Криптовалюта
+@ Copy
+= Копировать
+@ Copied
+= Скопировано
+@ Couldn't access the clipboard. Select the address and press Ctrl+C.
+= Нет доступа к буферу обмена. Выделите адрес и нажмите Ctrl+C.
+@ Send each coin only on the network shown — a transfer on another network will be lost. After pasting, check the first and last characters of the address.
+= Отправляйте каждую монету только в указанной сети — перевод в другой сети будет потерян. После вставки сверьте первые и последние символы адреса.
+@ QR code
+= QR-код
+@ Running in the system tray. Capture: {0} or click the tray icon.
+= Работает в области уведомлений. Снимок: {0} или щелчок по значку.
+@ Could not register {0} — it may be used by another program. Choose another one in Settings.
+= Не удалось назначить {0} — возможно, его использует другая программа. Выберите другое в настройках.
+@ Screen capture failed:
+= Не удалось сделать снимок экрана:
+@ Saved
+= Сохранено
+@ Click to open the folder.
+= Щёлкните, чтобы открыть папку.
+@ Copixy {0} is available
+= Доступна версия Copixy {0}
+@ You have version {0}. Click here to open the download page.
+= У вас версия {0}. Щёлкните, чтобы открыть страницу загрузки.
+@ Copixy is up to date
+= Copixy обновлена
+@ No published release found on GitHub. Click here to open the releases page.
+= На GitHub не найдено опубликованных версий. Щёлкните, чтобы открыть страницу релизов.
+@ GitHub returned an unexpected answer. Click here to open the releases page.
+= GitHub вернул неожиданный ответ. Щёлкните, чтобы открыть страницу релизов.
+@ Couldn't check for updates
+= Не удалось проверить обновления
+@ Hotkey {0} is used by another program. Choose another one.
+= Сочетание {0} занято другой программой. Выберите другое.
+@ Take screenshot
+= Сделать снимок
+@ Open screenshots folder
+= Открыть папку со снимками
+@ Check for updates…
+= Проверить обновления…
+@ Settings…
+= Настройки…
+@ Exit
+= Выход
+@ Capture
+= Снимок
+@ Take a screenshot
+= Сделать снимок
+@ Hotkey (PrtSc by default)
+= Горячая клавиша (по умолчанию PrtSc)
+@ Click the tray icon
+= Щелчок по значку в трее
+@ Close capture
+= Закрыть снимок
+@ Selecting an area
+= Выделение области
+@ Square selection
+= Квадратная область
+@ Shift + drag
+= Shift + перетаскивание
+@ Grow from the center
+= Растягивать от центра
+@ Alt + drag
+= Alt + перетаскивание
+@ Select the whole monitor
+= Выделить весь монитор
+@ Click without dragging
+= Щелчок без перетаскивания
+@ Move the frame
+= Переместить рамку
+@ Drag inside the frame (Move)
+= Перетаскивание внутри рамки (Move)
+@ Move the frame with any tool
+= Переместить рамку любым инструментом
+@ Hold Space + drag
+= Удерживать пробел + перетаскивание
+@ Nudge the frame by 1 px
+= Сдвинуть рамку на 1 px
+@ Arrow keys
+= Стрелки
+@ Nudge by the nudge amount
+= Сдвинуть на величину шага
+@ Shift + arrow keys
+= Shift + стрелки
+@ Resize the frame
+= Изменить размер рамки
+@ Ctrl + arrow keys (Shift: nudge amount)
+= Ctrl + стрелки (Shift: величина шага)
+@ Resize in nudge steps
+= Менять размер с шагом
+@ Shift + drag a side of the frame
+= Shift + перетаскивание стороны рамки
+@ Keep a square while resizing
+= Сохранять квадрат при изменении размера
+@ Shift + drag a corner
+= Shift + перетаскивание угла
+@ Exact size
+= Точный размер
+@ Type in the W / H fields, Enter
+= Ввести в поля W / H, Enter
+@ Exact position
+= Точное положение
+@ Click x / y above the frame, type, Enter
+= Щелчок по x / y над рамкой, ввод, Enter
+@ Move
+= Перемещение
+@ M or V
+= M или V
+@ Finish a polyline
+= Завершить ломаную
+@ Right-click or Enter
+= Правый щелчок или Enter
+@ Hand (pointing cursor)
+= Рука (указатель-рука)
+@ Eraser
+= Ластик
+@ More tools (not shown on the toolbar)
+= Другие инструменты (не на панели)
+@ Chevron next to the tools — the picked one takes the last place
+= Шеврон рядом с инструментами — выбранный встаёт на последнее место
+@ Choose the visible tools
+= Выбрать видимые инструменты
+@ Settings → Tools
+= Настройки → Инструменты
+@ Drop the current tool
+= Сбросить текущий инструмент
+@ Right-click
+= Правый щелчок
+@ Drawing
+= Рисование
+@ Dashed on / off
+= Пунктир вкл. / выкл.
+@ Arrowhead on / off (line, polyline)
+= Стрелка вкл. / выкл. (линия, ломаная)
+@ Filled rectangle / ellipse on / off
+= Заливка прямоугольника / эллипса вкл. / выкл.
+@ Snap to 45° / square / circle
+= Привязка к 45° / квадрату / кругу
+@ Shift while drawing
+= Shift при рисовании
+@ Draw from the center
+= Рисовать от центра
+@ Alt while drawing
+= Alt при рисовании
+@ Opacity 10…90 % / 100 %
+= Непрозрачность 10…90 % / 100 %
+@ Thickness, text or eraser size
+= Толщина, размер текста или ластика
+@ Mouse wheel
+= Колесо мыши
+@ Erase all drawings
+= Стереть всё нарисованное
+@ Delete the hovered text or cursor
+= Удалить текст или курсор под мышью
+@ Delete, or click ×
+= Delete или щелчок по ×
+@ New line
+= Новая строка
+@ Finish editing
+= Завершить ввод
+@ Esc, Ctrl+Enter, or click away
+= Esc, Ctrl+Enter или щелчок мимо
+@ Paste
+= Вставить
+@ Move the caret
+= Перемещать курсор
+@ Arrow keys, Home / End
+= Стрелки, Home / End
+@ Move by word / to the start or end
+= По словам / в начало или конец
+@ Delete before / after the caret
+= Удалить до / после курсора
+@ Delete a word
+= Удалить слово
+@ Edit existing text
+= Изменить готовый текст
+@ Click it
+= Щелчок по нему
+@ Move text
+= Переместить текст
+@ Drag it
+= Перетаскивание
+@ Show while held
+= Показывать, пока нажата
+@ Hold Z
+= Удерживать Z
+@ Turn on
+= Включить
+@ Magnifier button on the toolbar
+= Кнопка лупы на панели
+@ Turn off
+= Выключить
+@ Right-click, Esc, or pick a tool
+= Правый щелчок, Esc или выбор инструмента
+@ Precision cursor (on / off in Settings)
+= Точный курсор (вкл. / выкл. в настройках)
+@ Guides and a ×10 area
+= Направляющие и область ×10
+@ While selecting an area
+= При выделении области
+@ ×10 area at the frame
+= Область ×10 у рамки
+@ Point at a frame edge or corner
+= Навести на край или угол рамки
+@ Copy the color under the cursor
+= Скопировать цвет под курсором
+@ X (before the area is selected)
+= X (пока область не выделена)
+@ Hide it for a while
+= Временно скрыть
+@ Turn on the magnifier
+= Включить лупу
+@ Copy and save
+= Копирование и сохранение
+@ Copy to clipboard
+= Копировать в буфер обмена
+@ Ctrl+C, Enter or double-click
+= Ctrl+C, Enter или двойной щелчок
+@ Save without the dialog
+= Сохранить без диалога
+@ Ctrl+Shift+S or Shift+click Save
+= Ctrl+Shift+S или Shift+щелчок по «Сохранить»
+@ Undo
+= Отменить
+@ Redo
+= Повторить
+@ Ctrl+Y or Ctrl+Shift+Z
+= Ctrl+Y или Ctrl+Shift+Z
+@ Bitcoin network
+= Сеть Bitcoin
+@ Send only BTC on the Bitcoin network to this address.
+= Отправляйте на этот адрес только BTC в сети Bitcoin.
+@ TRON network (TRC20)
+= Сеть TRON (TRC20)
+@ Send only USDT on the TRON network (TRC20) to this address.
+= Отправляйте на этот адрес только USDT в сети TRON (TRC20).
+@ SOL, USDT or USDC on the Solana network
+= SOL, USDT или USDC в сети Solana
+@ Send only SOL or Solana-network tokens (USDT, USDC) to this address.
+= Отправляйте на этот адрес только SOL или токены сети Solana (USDT, USDC).
+@ Lightweight screenshot tool for Windows with annotations, a precision magnifier and pixel-exact area selection.
+= Лёгкая программа для скриншотов в Windows: пометки, точная лупа и выделение области с точностью до пикселя.
+
+# ---------- Панель захвата, меню, диалог размеров ----------
+@ Right-click to exit magnifier
+= Правый щелчок — выйти из лупы
+@ Edit sizes
+= Изменить размеры
+@ Erase all
+= Стереть всё
+@ Could not copy to clipboard:
+= Не удалось скопировать в буфер обмена:
+@ Save screenshot
+= Сохранить снимок
+@ Could not save the file:
+= Не удалось сохранить файл:
+@ Screenshot Area Sizes
+= Размеры области снимка
+@ Width
+= Ширина
+@ Height
+= Высота
+@ Aspect ratio
+= Соотношение сторон
+@ Add new size
+= Добавить размер
+@ Apply
+= Применить
+@ Delete this size
+= Удалить этот размер
+@ Width, px — type a number and press Enter
+= Ширина в px — введите число и нажмите Enter
+@ Height, px — type a number and press Enter
+= Высота в px — введите число и нажмите Enter
+@ Screenshot area sizes
+= Размеры области снимка
+@ More drawing tools
+= Другие инструменты
+@ Small — 24 px
+= Маленький — 24 px
+@ Medium — 40 px
+= Средний — 40 px
+@ Large — 64 px
+= Большой — 64 px
+@ Erase all drawings (Delete)
+= Стереть всё нарисованное (Delete)
+@ Color — click for the palette
+= Цвет — щелчок открывает палитру
+@ Font weight
+= Насыщенность шрифта
+@ Blend mode
+= Режим наложения
+@ Move area (M)
+= Переместить область (M)
+@ Eraser (E)
+= Ластик (E)
+@ Magnifier (or hold Z)\nRight-click to exit
+= Лупа (или удерживайте Z)\nПравый щелчок — выйти
+@ Undo (Ctrl+Z)
+= Отменить (Ctrl+Z)
+@ Redo (Ctrl+Y)
+= Повторить (Ctrl+Y)
+@ Settings
+= Настройки
+@ Save (Ctrl+S)\nShift+click — save without dialog
+= Сохранить (Ctrl+S)\nShift+щелчок — без диалога
+@ Copy to clipboard (Ctrl+C)
+= Копировать в буфер обмена (Ctrl+C)
+@ Custom color…
+= Свой цвет…
+@ Arrowhead on/off (A)
+= Стрелка вкл./выкл. (A)
+@ Filled shape on/off (F)
+= Заливка вкл./выкл. (F)
+@ Dashed on/off (D)
+= Пунктир вкл./выкл. (D)
+@ Smaller (mouse wheel)
+= Меньше (колесо мыши)
+@ Bigger (mouse wheel)
+= Больше (колесо мыши)
+@ Thinner (mouse wheel)
+= Тоньше (колесо мыши)
+@ Thicker (mouse wheel)
+= Толще (колесо мыши)
+@ Less opaque (keys 1…0)
+= Прозрачнее (клавиши 1…0)
+@ More opaque (keys 1…0)
+= Плотнее (клавиши 1…0)
+@ Multiply
+= Умножение
+@ Screen
+= Экран
+@ Overlay
+= Перекрытие
+@ Soft light
+= Мягкий свет
+@ Darken
+= Затемнение
+@ Lighten
+= Замена светлым
+@ Difference
+= Разница
+@ Font weight: Light
+= Светлый
+@ Font weight: Regular
+= Обычный
+@ Font weight: Medium
+= Средний
+@ Font weight: SemiBold
+= Полужирный
+@ Font weight: Bold
+= Жирный
+
+# ---------- fonts (text toolbar) ----------

@@ -1,0 +1,8 @@
+﻿Copixy — portable mode
+
+While this file is next to Copixy.exe, Copixy keeps its settings (settings.ini) and the fonts it unpacks
+in the "Data" folder next to it, instead of %APPDATA%\Copixy and %LOCALAPPDATA%\Copixy.
+Keep the folder anywhere you can write to — a USB stick, Documents, a tools folder.
+
+Delete this file to use the normal locations again.
+"Start with Windows" in Settings still works: it points Windows to this copy of Copixy.exe.

@@ -2,8 +2,10 @@
 
 A small, fast screenshot tool for Windows 10/11 with annotations, a precision magnifier and pixel-exact area selection.
 
-- One portable file — `Copixy.exe` (~700 KB), no installer.
+- Small: one `Copixy.exe` (~1.3 MB). Install it with the setup, or use the portable version — no installation at all.
+- In 10 languages: English, Deutsch, Español, Français, Italiano, Polski, Português (Brasil), Русский, Türkçe, Українська — picked from Windows or in Settings.
 - Runs on .NET Framework 4.8, which is built into Windows 10/11.
+- Light and dark theme (or as in Windows), two toolbar sizes.
 - Lives in the system tray. No telemetry: the only network request is an optional daily update check against GitHub (can be turned off in Settings).
 
 <p align="center">
@@ -12,33 +14,50 @@ A small, fast screenshot tool for Windows 10/11 with annotations, a precision ma
 
 ## Download
 
-**[⬇ Download Copixy.exe](../../releases/latest/download/Copixy.exe)** — latest version, single portable file.
+Latest version — pick one:
+
+- **[⬇ Copixy-Setup.exe](../../releases/latest/download/Copixy-Setup.exe)** — installer: Start menu shortcut, optional *Start with Windows*,
+  uninstall from Windows Settings → Apps. Installs for the current user, no admin rights needed.
+- **[⬇ Copixy-Portable.zip](../../releases/latest/download/Copixy-Portable.zip)** — portable: unzip anywhere (a USB stick, a tools folder);
+  settings are kept in a `Data` folder next to the exe, nothing is written to the user profile.
+- **[⬇ Copixy.exe](../../releases/latest/download/Copixy.exe)** — just the program file: run it from anywhere, settings go to `%APPDATA%\Copixy`.
+
 All versions and release notes: **[Releases](../../releases)**.
 
-Requirements: Windows 10 or 11 (64-bit or 32-bit). No installation needed — just run the file.
+Requirements: Windows 10 or 11 (64-bit or 32-bit) — .NET Framework 4.8 is already part of them.
 
-> On first run Windows SmartScreen may show "Windows protected your PC" because the file is not code-signed yet
+> On first run Windows SmartScreen may show "Windows protected your PC" because the files are not code-signed yet
 > (see [Code signing policy](#code-signing-policy)). Click **More info → Run anyway**.
 
 <a href="https://alternativeto.net/software/copixy/about/?utm_source=badge&utm_medium=referral" target="_blank"><img src="https://alternativeto.net/static/badges/badge-compact-color.svg" alt="Copixy | AlternativeTo" width="183" height="59"></a>
 
 ## Screenshots
 
-**Annotate** — arrows, lines, highlighter, shapes, cursor stamps; color, thickness, opacity and blend modes.
+**Annotate** — arrows, lines, polylines, highlighter, shapes (outlined, dashed or filled), text and cursor stamps;
+any color, thickness, opacity and blend mode.
 
-<img src="docs/screenshots/02_Features.jpg" width="800" alt="Annotations: arrow, highlighter, ellipse, dashed frame and a hand cursor">
+<img src="docs/screenshots/05_Features.jpg" width="800" alt="Annotations: filled rectangles, arrow, text, highlighter, dashed circle and cursor stamps">
+
+**Drawing tools** — keep the tools you use on the toolbar, the rest wait under the chevron ▾. The options bar below
+holds color, thickness, opacity and blend mode of the current tool.
+
+<img src="docs/screenshots/02_Tools.jpg" width="800" alt="Toolbar with the ellipse tool, its options bar and the tools menu">
 
 **Magnifier** — hold Z (or use the toolbar button) for pixel-exact selection.
 
 <img src="docs/screenshots/03_Zoom.jpg" width="800" alt="Magnifier with crosshair and pixel coordinates">
 
-**Drawing tools** — click the tools button for the last tool, open the menu with ▾ or a long press.
+**Area sizes** — pick a ready size from the list next to the W × H fields or add your own.
 
-<img src="docs/screenshots/04_Menu.jpg" width="800" alt="Drawing tools menu">
+<img src="docs/screenshots/04_Sizes.jpg" width="800" alt="Area size presets menu">
 
-**Settings** — hotkey, autostart, file naming, JPG quality, font, magnifier.
+**Dark theme** — follows Windows or set it in Settings.
 
-<img src="docs/screenshots/05_Settings.jpg" width="800" alt="Settings window">
+<img src="docs/screenshots/07_DarkTheme.jpg" width="800" alt="Toolbar, options bar and tools menu in the dark theme">
+
+**Settings** — hotkey, autostart, theme, language, saving and file naming, toolbar tools, magnifier, precision cursor.
+
+<img src="docs/screenshots/06_Settings.jpg" width="800" alt="Settings window">
 
 ## Support
 
@@ -74,10 +93,13 @@ Capture starts in Move mode: select an area, then copy or save it right away.
   Works both when creating the frame and when resizing by a corner.
 - Click without dragging — select the whole monitor.
 - Exact size — width and height fields on the toolbar: click, type a number, press Enter (Tab switches fields, ↑/↓ — ±1).
-- **Magnifier** for precise aiming: a circle (×6, 300 px by default) around the cursor.
-  Hold **Z** — release to hide it. Or click the magnifier button on the toolbar (right of the eraser) — it stays on until you right-click or press Esc; the current tool keeps working.
+- Coordinates — before the area exists, x / y of the cursor are shown just up-left of it; afterwards x / y of the frame's top-left corner sit just above the frame (the W × H badge moves to its top-right). Click x or y, type a number, press Enter to move the frame there (can be turned off in Settings → General → Show coordinates).
+- **Magnifier** for precise aiming: a square (×6, 300 px by default) around the cursor.
+  Hold **Z** — release to hide it. Or click the magnifier button on the toolbar (right of the eraser) — it stays on until you right-click, press Esc or pick another tool; the current tool keeps working.
+- **Precision cursor** (on / off in Settings): while you select an area, dashed guides run through the cursor and a 100×100 px Precision Area (×10) follows it; once the area is selected, the Precision Area appears over the frame edges and handles, next to the cursor on the outer side of that edge, with the edge locked in its centre: the picture moves only along the frame or with the edge while you drag it. Before the area is selected it also shows the hex color under the cursor — press **X** to copy it. While the magnifier is on, the precision cursor is hidden so the two never overlap.
 - **Space + drag** — move the frame with any tool active.
-- Arrow keys — move the frame by 1 px (10 px with Shift); Ctrl+arrows — resize.
+- Arrow keys — move the frame by 1 px (by the nudge amount with Shift, 10 px by default); Ctrl+arrows — resize.
+- Shift + drag a side of the frame — resize in steps of the nudge amount (Shift + drag a corner keeps a square).
 
 ## Toolbar
 Sticks to the bottom-right corner of the frame (Copy is the rightmost button). If it doesn't fit on screen it jumps
@@ -87,20 +109,26 @@ above the frame and/or to the left; if there's no room above or below, it goes i
 |---|---|
 | Move — back to moving the frame | M (or V) |
 | Move the frame with any tool | hold Space + drag |
-| Drawing tools: click the icon for the last used tool; chevron ▾ or long-press for the menu (can be shown inline — see Settings). The eraser is always on the toolbar | — |
+| Drawing tools: the ones checked in Settings → Tools are on the toolbar, in your order; the rest are in the chevron ▾ menu next to them; a tool picked from the menu (or by its key) takes the place of the last tool before the chevron, and the replaced tool moves into the menu. The eraser is always on the toolbar | — |
 | Line / Pencil / Rectangle / Ellipse / Text | L / P / R / O / T |
-| Dashed — toggle for line, rectangle and ellipse | D |
-| Arrowhead — toggle for line | A |
+| Polyline — click to add points, the last segment follows the mouse; right-click, Enter or double-click to finish | N |
+| Filled — solid rectangle or ellipse (dashes and thickness are off) | F |
+| Dashed — toggle for line, polyline, rectangle and ellipse | D |
+| Arrowhead — toggle for line and polyline | A |
 | Cursor — drop a cursor image (S 24 / M 40 / L 64 px); drag to move, × to delete | C |
 | Hand — drop a pointing-hand cursor (S / M / L); drag to move, × to delete | H |
 | Eraser — erases drawings, the screenshot underneath stays intact | E |
 | Erase all — remove all drawings at once (in eraser options) | Delete |
 | Magnifier | hold Z, or toolbar button |
+| Copy the color under the cursor (Precision cursor, before the area) | X |
 | Color: 8 presets + any color via the picker | — |
-| Line thickness (shared by all shapes), eraser size | mouse wheel |
-| Opacity 10–100 % (lines, pencil, shapes, text) | 1…9 = 10…90 %, 0 = 100 % |
+| Screenshot area sizes: ▾ next to the W × H fields — pick a preset or edit the list (sizes are typed in, the aspect ratio is calculated) | — |
+| Line thickness (shared by all shapes), eraser size | mouse wheel, − / +, or click the number and type it |
+| Opacity 10–100 % (lines, pencil, shapes, text) | 1…9 = 10…90 %, 0 = 100 %; or click the number and type it |
 | Blend mode: Normal, Multiply, Screen, Overlay, Soft light, Darken, Lighten, Difference | toolbar menu |
-| Text size and weight (Light → Bold) | mouse wheel |
+| Text font — the text options bar lists every installed font (each shown in its own face), recently used ones on top; type the first letters to jump | — |
+| Text weight (Light → Bold, the ones the font has) | options bar menu |
+| Text size 8–200 — step 1, with Shift 10 | mouse wheel, − / +, or click the number and type it |
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Copy to clipboard | Ctrl+C, Enter, double-click |
 | Save (PNG or JPG) | Ctrl+S; Shift+click or Ctrl+Shift+S — without the dialog |
@@ -111,7 +139,8 @@ While drawing, **Shift** snaps lines to 45° and makes squares/circles; **Alt** 
 To move the frame again, press Move (M), click the active tool again, or right-click.
 
 **Text:** click inside the frame and type; Enter — new line; Esc, Ctrl+Enter or a click elsewhere — done.
-Text stays an object: drag it (in Text, Cursor or Move mode), click it to edit, use × or Delete to remove it.
+Text stays an object: drag it (in Text, Cursor or Move mode), click it to edit (its font, size, weight, color, opacity and
+blend mode can be changed then too), use × or Delete to remove it.
 
 ## Updates
 Copixy checks GitHub for a new release about a minute after start and then at most once a day.
@@ -123,25 +152,50 @@ To turn the check off, uncheck *Check for updates automatically* in Settings.
 Open from the tray menu (*Settings…*) or the gear button on the toolbar.
 - Start with Windows.
 - Check for updates automatically (once a day).
-- Minimize to the tray on startup (if off, Settings open on startup).
-- Hide drawing tools under a chevron, or show them inline.
-- Show or hide the "Select an area" hint that appears in the middle of the screen when a capture starts.
-- Toolbar size: Normal or Compact (about 15 % smaller).
+- Toolbar size: Normal or Compact (28 px buttons instead of 32, smaller menus and dialogs).
+- Theme: as in Windows, Light or Dark.
+- Language: as in Windows or any of the 10 languages.
+- Show coordinates.
+- Outside area dim: how much the screen outside the selection is darkened, 0–90 %.
 - Hotkey.
 - Save folder, default format (PNG/JPG), JPG quality.
 - File name: base name + number / date / time, next number, live example.
-- Text font (bundled Inter by default, or any installed font).
-- Magnifier: zoom (2–16×) and diameter (100–800 px).
+- Tools: which drawing tools are always visible on the toolbar (the others go under the chevron) and their order — drag and drop to reorder. At least one tool stays visible.
+- Magnifier: zoom (2–16×) and size (100–800 px).
+- Precision cursor on / off, with an optional pixel mesh.
+- Nudge amount: Shift + arrow keys move (Ctrl: resize) the frame by it; Shift + dragging a side resizes in steps of it.
+- Reset puts all the settings back to their defaults (nothing is saved until you press Save).
 
 The Settings window also has **Help** (all shortcuts), **About** and **Support** (Boosty and crypto wallets with QR codes) links.
 
-Settings are stored in `%APPDATA%\Copixy\settings.ini`.
+Settings are stored in `%APPDATA%\Copixy\settings.ini` (portable version: `Data\settings.ini` next to `Copixy.exe`).
+
+## Translations
+The UI language follows Windows; change it in Settings → General → Language. Translations are plain text files in
+[`resources/lang`](resources/lang): pairs of lines, `@ English text` and `= translation`. To fix a translation or add a
+language, edit or copy a file and open a pull request (a new language also needs its code in `src/Loc.cs`).
+
+## Portable mode
+The portable zip contains `portable.txt` next to `Copixy.exe`. While that file is there, Copixy keeps `settings.ini` and the fonts it unpacks
+in a `Data` folder beside the exe instead of `%APPDATA%\Copixy` and `%LOCALAPPDATA%\Copixy`, and *About* shows "(portable)".
+Delete `portable.txt` to go back to the normal locations. If the folder can't be written to (e.g. it's inside Program Files),
+Copixy falls back to the normal locations. *Start with Windows* still works and points to that copy of the exe.
+
+## Uninstall
+- Installed: Windows Settings → Apps → Copixy → Uninstall. Removes the program, its shortcuts and the autostart entry, and asks whether
+  to delete the settings too. Screenshots are never deleted.
+- Portable or single exe: exit Copixy (tray menu → Exit), turn off *Start with Windows* first if it's on, then delete the files
+  (and `%APPDATA%\Copixy` for the single exe).
 
 ## Building from source
 Run `build.cmd`. It builds `Copixy.exe` with the C# compiler that ships with Windows (`csc.exe` from .NET Framework) — no Visual Studio needed.
 
+`release.cmd` builds everything that goes into a release into `dist\`: `Copixy.exe`, `Copixy-Portable.zip` and `Copixy-Setup.exe`.
+The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget install JRSoftware.InnoSetup`); its script is `installer\Copixy.iss`.
+The version is taken from `AssemblyFileVersion` in `src\Program.cs`. The [GitHub Actions workflow](.github/workflows/build.yml) runs the same script.
+
 Embedded resources: icons, logos and hand cursors from `resources\icons` (except `app_*` and `Copixy-Logo-220`), cursor images from `resources\cursors`,
-fonts from `resources\fonts`, and the app icon `resources\app.ico`.
+fonts from `resources\fonts`, translations from `resources\lang`, and the app icon `resources\app.ico`.
 
 Icons come in sets per button: `name_xSm.png` (16), `_Sm` (20), `_Md` (24), `_Lg` (32), `_xLg` (40), `_2xLg` (48).
 The base toolbar icon size is 24 px at 100 % scaling; for other display scales the closest pre-rendered size is used.
@@ -172,4 +226,5 @@ This program will not transfer any information to other networked systems unless
 - Copixy is released under the [MIT License](LICENSE).
 - Toolbar icons, app icon and logo — original artwork by Deformarium, part of this project (MIT).
 - Font: [Inter](https://rsms.me/inter) — [SIL Open Font License 1.1](resources/fonts/OFL.txt) (embedded, Latin + Cyrillic subset).
+- UI font: Tahoma, part of Windows (not distributed with Copixy); fallback **CopixyLabel** — a modified version (Latin + Cyrillic subset) of [Lato](https://www.latofonts.com) by Łukasz Dziedzic, renamed because "Lato" is a Reserved Font Name — [SIL Open Font License 1.1](resources/fonts/OFL-CopixyLabel.txt).
 - Bitcoin, Tether (USDT), Solana and Boosty logos are trademarks of their respective owners and are used only to identify the payment options.

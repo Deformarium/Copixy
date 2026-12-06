@@ -34,6 +34,42 @@ namespace Copixy
             return b;
         }
 
+        // Cursor / Hand UI icons, rendered by Figma (components "Cursor-Icons", "Hand-Icons"):
+        // kind_Md@s.png (24 px design, normal toolbars) and kind_Sm@s.png (20 px design, compact) for s = 1 … 2.
+        static readonly float[] CursorScales = { 1f, 1.25f, 1.5f, 1.75f, 2f };
+
+        /// <summary>Cursor or hand icon whose rendered size is exactly <paramref name="px"/> if one exists, else the closest larger one.</summary>
+        public static Bitmap CursorIcon(string kind, bool sm, int px)
+        {
+            string set = kind + (sm ? "_Sm@" : "_Md@");
+            Bitmap best = null;
+            foreach (var s in CursorScales)
+            {
+                var b = Icon(set + s.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (b == null) continue;
+                if (b.Width == px) return b;
+                if (best == null || (best.Width < px && b.Width > best.Width) || (b.Width >= px && b.Width < best.Width)) best = b;
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Bitmap rendered for the screen scale: set@1 … set@2 (1, 1.25, 1.5, 1.75, 2) — the one whose height
+        /// matches px exactly, else the nearest larger one (drawn scaled down).
+        /// </summary>
+        public static Bitmap Scaled(string set, int px)
+        {
+            Bitmap best = null;
+            foreach (var s in CursorScales)
+            {
+                var b = Icon(set + "@" + s.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                if (b == null) continue;
+                if (b.Height == px) return b;
+                if (best == null || (best.Height < px && b.Height > best.Height) || (b.Height >= px && b.Height < best.Height)) best = b;
+            }
+            return best;
+        }
+
         // Icon sets: name_xSm.png … name_2xLg.png (16, 20, 24, 32, 40, 48 px)
         static readonly string[] SizeSuffix = { "xSm", "Sm", "Md", "Lg", "xLg", "2xLg" };
         static readonly int[] SizePx = { 16, 20, 24, 32, 40, 48 };
@@ -139,19 +175,25 @@ namespace Copixy
         [DllImport("gdi32.dll", CharSet = CharSet.Unicode)]
         static extern int AddFontResourceEx(string name, uint fl, IntPtr res);
 
-        static readonly string[] Weights = { "Light", "Regular", "Medium", "SemiBold", "Bold" };
+        static readonly string[] InterWeights = { "Light", "Regular", "Medium", "SemiBold", "Bold" };
 
         public static void InitFonts()
         {
             pfc = new PrivateFontCollection();
-            string dir = Path.Combine(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Copixy"), "fonts");
+            string dir = Settings.FontsDir;
             try { Directory.CreateDirectory(dir); } catch { }
-            foreach (var w in Weights)
+            var files = new List<string>();
+            foreach (var w in InterWeights) files.Add("Inter-" + w + ".ttf");
+            // Lato (design-system UI text), subset to Latin + Cyrillic and renamed "CopixyLabel":
+            // the OFL reserves the name "Lato" for unmodified fonts (license: resources/fonts/OFL-CopixyLabel.txt)
+            files.Add("CopixyLabel-Regular.ttf");  // body text: 14 (Md) / 13 (Sm)
+            files.Add("CopixyLabel-Bold.ttf");     // buttons 14 / 13, titles 17 / 15
+            foreach (var file in files)
             {
                 try
                 {
-                    string path = Path.Combine(dir, "Inter-" + w + ".ttf");
-                    using (var s = Open("font.Inter-" + w + ".ttf"))
+                    string path = Path.Combine(dir, file);
+                    using (var s = Open("font." + file))
                     {
                         if (s == null) continue;
                         if (!File.Exists(path) || new FileInfo(path).Length != s.Length)
@@ -186,6 +228,36 @@ namespace Copixy
             return name != null && families.TryGetValue(name, out f) ? f : null;
         }
 
+        /// <summary>
+        /// Weights the family really has (300…700): Regular always; Bold when the family has a bold style or a
+        /// "&lt;family&gt; Bold" face; Light / Medium / SemiBold only as separate faces ("Inter Medium", "Segoe UI Semibold").
+        /// </summary>
+        public static List<int> FamilyWeights(string family)
+        {
+            var l = new List<int>();
+            var ff = Find(family);
+            foreach (int w in new[] { 300, 400, 500, 600, 700 })
+            {
+                bool has;
+                if (w == 400) has = true;
+                else if (w == 700) has = (ff != null && ff.IsStyleAvailable(FontStyle.Bold)) || Find(family + " Bold") != null;
+                else has = Find(family + " " + WeightName(w)) != null || (w == 600 && Find(family + " Semibold") != null);
+                if (has) l.Add(w);
+            }
+            return l;
+        }
+
+        /// <summary>Closest weight the family has.</summary>
+        public static int NearestWeight(string family, int weight)
+        {
+            int best = 400;
+            foreach (int w in FamilyWeights(family)) if (Math.Abs(w - weight) < Math.Abs(best - weight)) best = w;
+            return best;
+        }
+
+        /// <summary>True when the family is installed or bundled.</summary>
+        public static bool HasFamily(string family) { return Find(family) != null; }
+
         public static string WeightName(int w)
         {
             switch (w)
@@ -198,9 +270,15 @@ namespace Copixy
             }
         }
 
+        /// <summary>System font for all UI text (user decision 2026-11-29).</summary>
+        public const string UiFamily = "Tahoma";
+
         /// <summary>Font of the given family, size (in pixels) and weight (300..700).</summary>
         public static Font GetFont(string family, float sizePx, int weight)
         {
+            // "Lato" = the DS UI font. UI text is drawn in the system Tahoma (ships with every Windows,
+            // not bundled — Microsoft's license doesn't allow redistribution); bundled Lato is the fallback.
+            if (string.Equals(family, "Lato", StringComparison.OrdinalIgnoreCase)) family = Find(UiFamily) != null ? UiFamily : "CopixyLabel";
             string key = family + "|" + sizePx.ToString("0.##") + "|" + weight;
             Font cached;
             if (fontCache.TryGetValue(key, out cached)) return cached;

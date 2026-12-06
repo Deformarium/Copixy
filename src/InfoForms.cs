@@ -47,76 +47,43 @@ namespace Copixy
         }
     }
 
-    /// <summary>Keyboard and mouse shortcuts.</summary>
-    class HelpForm : Form
+    /// <summary>Keyboard and mouse shortcuts (Figma "Help UI"): fixed "Shortcuts" title and column titles, cards in a scrolling body.</summary>
+    class HelpForm : DsWindow
     {
-        public HelpForm()
+        int y = 12;
+
+        public HelpForm() : base(L.T("Copixy — Help"), 560, true)
         {
+            BandH = 32;
             SuspendLayout();
-            Font = new Font("Segoe UI", 9f);
-            AutoScaleDimensions = new SizeF(96f, 96f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "Copixy — Help";
-            FormBorderStyle = FormBorderStyle.Sizable;
-            MinimizeBox = false;
-            MaximizeBox = false;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(520, 600);
-            MinimumSize = new Size(420, 400);
-            try { Icon = Res.AppIcon(32); } catch { }
+            Label(Body, L.T("Action"), 24, y + 4, 244, 16, t => t.TextSecondary).Weight = 700;
+            Label(Body, L.T("Shortcut"), 280, y + 4, 256, 16, t => t.TextSecondary).Weight = 700;
+            y += 24 + 8;
 
-            var title = new Label
-            {
-                Text = "Shortcuts",
-                Font = new Font("Segoe UI Semibold", 12f),
-                Location = new Point(12, 10),
-                AutoSize = true
-            };
-            Controls.Add(title);
-
-            var list = new ListView
-            {
-                View = View.Details,
-                FullRowSelect = true,
-                HeaderStyle = ColumnHeaderStyle.Nonclickable,
-                Location = new Point(12, 42),
-                Size = new Size(496, 508),
-                Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right,
-                ShowGroups = true
-            };
-            list.Columns.Add("Action", 270);
-            list.Columns.Add("Shortcut", 200);
-            Controls.Add(list);
-            // column widths are not DPI-scaled by WinForms: size them from the list width
-            EventHandler fit = delegate
-            {
-                int w = list.ClientSize.Width - SystemInformation.VerticalScrollBarWidth;
-                if (w <= 0) return;
-                list.Columns[0].Width = w * 52 / 100;
-                list.Columns[1].Width = w - list.Columns[0].Width;
-            };
-            list.Resize += fit;
-            Load += fit;
-
-            Section(list, "Capture",
+            Section("Capture",
                 "Take a screenshot", "Hotkey (PrtSc by default)",
                 "Take a screenshot", "Click the tray icon",
                 "Close capture", "Esc");
 
-            Section(list, "Selecting an area",
+            Section("Selecting an area",
                 "Square selection", "Shift + drag",
                 "Grow from the center", "Alt + drag",
                 "Select the whole monitor", "Click without dragging",
                 "Move the frame", "Drag inside the frame (Move)",
                 "Move the frame with any tool", "Hold Space + drag",
-                "Nudge the frame", "Arrow keys (Shift = 10 px)",
-                "Resize the frame", "Ctrl + Arrow keys",
-                "Exact size", "Type in the W / H fields, Enter");
+                "Nudge the frame by 1 px", "Arrow keys",
+                "Nudge by the nudge amount", "Shift + arrow keys",
+                "Resize the frame", "Ctrl + arrow keys (Shift: nudge amount)",
+                "Resize in nudge steps", "Shift + drag a side of the frame",
+                "Keep a square while resizing", "Shift + drag a corner",
+                "Exact size", "Type in the W / H fields, Enter",
+                "Exact position", "Click x / y above the frame, type, Enter");
 
-            Section(list, "Tools",
+            Section("Tools",
                 "Move", "M or V",
                 "Line", "L",
+                "Polyline", "N",
+                "Finish a polyline", "Right-click or Enter",
                 "Pencil", "P",
                 "Rectangle", "R",
                 "Ellipse", "O",
@@ -124,13 +91,14 @@ namespace Copixy
                 "Cursor", "C",
                 "Hand (pointing cursor)", "H",
                 "Eraser", "E",
-                "Last drawing tool", "Click the tools icon",
-                "Tools menu", "Chevron, or long-press the icon",
+                "More tools (not shown on the toolbar)", "Chevron next to the tools — the picked one takes the last place",
+                "Choose the visible tools", "Settings → Tools",
                 "Drop the current tool", "Right-click");
 
-            Section(list, "Drawing",
+            Section("Drawing",
                 "Dashed on / off", "D",
-                "Arrowhead on / off (line)", "A",
+                "Arrowhead on / off (line, polyline)", "A",
+                "Filled rectangle / ellipse on / off", "F",
                 "Snap to 45° / square / circle", "Shift while drawing",
                 "Draw from the center", "Alt while drawing",
                 "Opacity 10…90 % / 100 %", "1…9 / 0",
@@ -138,144 +106,232 @@ namespace Copixy
                 "Erase all drawings", "Delete",
                 "Delete the hovered text or cursor", "Delete, or click ×");
 
-            Section(list, "Text",
+            Section("Text",
                 "New line", "Enter",
                 "Finish editing", "Esc, Ctrl+Enter, or click away",
                 "Paste", "Ctrl+V",
-                "Delete a word", "Ctrl+Backspace",
+                "Move the caret", "Arrow keys, Home / End",
+                "Move by word / to the start or end", "Ctrl + ← → / Ctrl + Home, End",
+                "Delete before / after the caret", "Backspace / Delete",
+                "Delete a word", "Ctrl+Backspace, Ctrl+Delete",
                 "Edit existing text", "Click it",
                 "Move text", "Drag it");
 
-            Section(list, "Magnifier",
+            Section("Magnifier",
                 "Show while held", "Hold Z",
                 "Turn on", "Magnifier button on the toolbar",
-                "Turn off", "Right-click or Esc");
+                "Turn off", "Right-click, Esc, or pick a tool");
 
-            Section(list, "Copy and save",
+            Section("Precision cursor (on / off in Settings)",
+                "Guides and a ×10 area", "While selecting an area",
+                "×10 area at the frame", "Point at a frame edge or corner",
+                "Copy the color under the cursor", "X (before the area is selected)",
+                "Hide it for a while", "Turn on the magnifier");
+
+            Section("Copy and save",
                 "Copy to clipboard", "Ctrl+C, Enter or double-click",
                 "Save", "Ctrl+S",
                 "Save without the dialog", "Ctrl+Shift+S or Shift+click Save",
                 "Undo", "Ctrl+Z",
                 "Redo", "Ctrl+Y or Ctrl+Shift+Z");
 
-            var ok = new Button
-            {
-                Text = "Close",
-                Size = new Size(84, 28),
-                Location = new Point(424, 560),
-                Anchor = AnchorStyles.Bottom | AnchorStyles.Right,
-                DialogResult = DialogResult.OK
-            };
-            Controls.Add(ok);
-            AcceptButton = ok;
-            CancelButton = ok;
+            var close = AddButton(L.T("Close"), DsButton.Kind.Fill);
+            close.DialogResult = DialogResult.OK;
+            AcceptButton = close;
+            CancelButton = close;
+            SetBody(y - 8 + 12, MaxView(780));   // Figma Help UI: 913 high = 48 + 32 + 780 + 53
             ResumeLayout(false);
-            PerformLayout();
         }
 
-        static void Section(ListView list, string name, params string[] rows)
+        /// <summary>
+        /// Card: title Label Md 13 Bold, rows Body Sm 12 in two columns (action at 12, shortcut at 268), 12 px between rows.
+        /// Texts are translated; a longer translation wraps and the row grows.
+        /// </summary>
+        void Section(string name, params string[] rows)
         {
-            var g = new ListViewGroup(name);
-            list.Groups.Add(g);
+            var card = new DsCard(null);
+            Body.Controls.Add(card);
+            var t = Paragraph(card, L.T(name), 12, 12, 512);
+            t.Px = 13; t.Weight = 700; t.LineH = 20;
+            t.Height = P(20) * t.Lines;
+            int cy = 40 + (t.Lines - 1) * 20;
             for (int i = 0; i + 1 < rows.Length; i += 2)
             {
-                var it = new ListViewItem(new[] { rows[i], rows[i + 1] }, g);
-                list.Items.Add(it);
+                var a = Paragraph(card, L.T(rows[i]), 12, cy, 244);
+                var b = Paragraph(card, L.T(rows[i + 1]), 268, cy, 256);
+                int lines = Math.Max(a.Lines, b.Lines);
+                cy += lines * 16 + 12;   // rows 12 apart (Figma has 8; 12 reads closer to the design on Windows)
             }
+            int h = cy - 12 + 12;
+            card.SetBounds(P(12), P(y), P(536), P(h));
+            y += h + 8;
+        }
+
+        protected override void PaintBand(Graphics g)
+        {
+            Theme.UiText(g, L.T("Shortcuts"), Dk.LabelLg(this), Ds.T.TextSecondary, new Rectangle(P(24), P(48 + 8), P(512), P(24)), StringAlignment.Near);
         }
     }
 
-    /// <summary>Short information about the program and its creator.</summary>
-    class AboutForm : Form
+    /// <summary>About (Figma "About Copixy UI"): logo, version, description, links, manual update check.</summary>
+    class AboutForm : DsWindow
     {
-        Bitmap logo;
+        DsText status;
+        DsLink statusLink;
+        DsDivider divider;
+        DsText fonts;   // two lines
+        string releaseUrl;
+        bool checking;
 
-        public AboutForm()
+        int statusExtra;   // design px added under "Check for updates" for the status line
+
+        public AboutForm() : base(L.T("About Copixy"), 560, false)
         {
             SuspendLayout();
-            Font = new Font("Segoe UI", 9f);
-            AutoScaleDimensions = new SizeF(96f, 96f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "About Copixy";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MinimizeBox = false;
-            MaximizeBox = false;
-            ShowInTaskbar = false;
-            StartPosition = FormStartPosition.CenterParent;
-            BackColor = Color.White;
-            ClientSize = new Size(400, 360);
-            try { Icon = Res.AppIcon(32); } catch { }
-
-            int y = 20;
-            var logoBox = new PictureBox { Location = new Point(24, y), Size = new Size(112, 64), SizeMode = PictureBoxSizeMode.Zoom };
-            Controls.Add(logoBox);
-            Load += delegate
-            {
-                // pick the logo size that matches the screen DPI, so it stays sharp
-                float s = FormDpi.Scale(this);
-                int need = (int)Math.Round(64 * s);
-                foreach (int h in new[] { 64, 96, 128 })
-                {
-                    var b = Res.Icon("Copixy-Logo-" + h);
-                    if (b != null) logo = b;
-                    if (h >= need && b != null) break;
-                }
-                if (logo == null) logo = Res.Icon("Copixy-Logo-48");
-                logoBox.Image = logo;
-            };
-            y += 64 + 14;
-
-            Controls.Add(new Label { Text = "Version " + AppInfo.Version, Location = new Point(24, y), AutoSize = true, ForeColor = Color.FromArgb(90, 90, 100) });
-            y += 28;
-
-            Controls.Add(new Label
-            {
-                Text = AppInfo.Description,
-                Location = new Point(24, y),
-                Size = new Size(352, 40),
-                ForeColor = Color.FromArgb(40, 40, 48)
-            });
-            y += 48;
-
-            Controls.Add(new Label { Text = "Created by " + AppInfo.Creator, Location = new Point(24, y), AutoSize = true });
-            y += 22;
-            Controls.Add(new Label { Text = "© " + DateTime.Now.Year + " " + AppInfo.Creator + ". All rights reserved.", Location = new Point(24, y), AutoSize = true, ForeColor = Color.FromArgb(90, 90, 100) });
-            y += 26;
+            var logo = Put(Body, new LogoBox(), 24, 20, 130, 64);
+            Label(Body, L.F("Version {0}", AppInfo.Version) + (Settings.IsPortable ? " " + L.T("(portable)") : ""), 24, 96, 512, 16, t => t.TextSecondary);
+            // texts flow down: a longer translation wraps and pushes the rest down (gap 12)
+            int y = 124;
+            y = Flow(Paragraph(Body, L.T(AppInfo.Description), 24, y, 512), y);
+            y = Flow(Paragraph(Body, L.F("Created by {0}", AppInfo.Creator), 24, y, 512), y);
+            y = Flow(Paragraph(Body, L.F("© {0} {1}. All rights reserved.", DateTime.Now.Year, AppInfo.Creator), 24, y, 512, t => t.TextSecondary), y);
 
             if (!string.IsNullOrEmpty(AppInfo.Website))
             {
-                var link = new LinkLabel { Text = AppInfo.Website.Replace("https://", "").Replace("http://", ""), Location = new Point(24, y), AutoSize = true };
-                link.LinkClicked += delegate { AppInfo.OpenLink(AppInfo.Website, this); };
-                Controls.Add(link);
-                y += 26;
+                var site = LinkAt("https://github.com/Deformarium/Copixy", y);
+                site.Click += delegate { AppInfo.OpenLink(AppInfo.Website, this); };
+                y += 32;
             }
-
             if (!string.IsNullOrEmpty(AppInfo.Donate))
             {
-                var donate = new LinkLabel { Text = "Support Copixy…", Location = new Point(24, y), AutoSize = true };
-                donate.LinkClicked += delegate
+                var donate = LinkAt(L.T("Support Copixy"), y);
+                donate.Click += delegate
                 {
                     using (var f = new SupportForm()) f.ShowDialog(this);
                     if (AppInfo.LeaveRequested) Close();   // Boosty was opened from Support
                 };
-                Controls.Add(donate);
-                y += 26;
+                y += 32;
             }
+            var check = LinkAt(L.T("Check for updates"), y);
+            check.Click += delegate { CheckNow(); };
+            y += 32;
 
-            Controls.Add(new Label
-            {
-                Text = "Font: Inter — SIL Open Font License 1.1",
-                Location = new Point(24, y),
-                AutoSize = true,
-                ForeColor = Color.FromArgb(120, 120, 130)
-            });
+            // result of the check: plain text (wraps), or a link to the download page
+            status = Paragraph(Body, "", 24, y - 8, 512, t => t.TextSecondary);
+            status.Visible = false;
+            statusLink = LinkAt("", y - 10);
+            statusLink.Visible = false;
+            statusLink.Click += delegate { if (releaseUrl != null) AppInfo.OpenLink(releaseUrl, this); };
 
-            var ok = new Button { Text = "OK", Size = new Size(84, 28), Location = new Point(292, 318), DialogResult = DialogResult.OK, BackColor = SystemColors.Control };
-            Controls.Add(ok);
+            divider = Put(Body, new DsDivider(), 24, y, 512, 1);
+            // UI: the system Tahoma (part of Windows, not bundled), bundled Lato as its fallback; Inter for the text tool
+            fonts = Paragraph(Body, L.T("Interface font: Tahoma (part of Windows), Lato as a fallback.") + "\n" +
+                                    L.T("Bundled fonts: Lato and Inter (text tool) — SIL Open Font License 1.1"), 24, y + 13, 512, t => t.TextSecondary);
+
+            var ok = AddButton(L.T("OK"), DsButton.Kind.Fill);
+            ok.DialogResult = DialogResult.OK;
             AcceptButton = ok;
             CancelButton = ok;
+            SetBody(y + 13 + (int)Math.Round(fonts.Height / k) + 8 + 12, 0);
             ResumeLayout(false);
-            PerformLayout();
+            logo.TabStop = false;
+        }
+
+        /// <summary>Y under a wrapped paragraph plus the 12 px gap.</summary>
+        static int Flow(DsText t, int y) { return y + 16 * t.Lines + 12; }
+
+        DsLink LinkAt(string text, int y)
+        {
+            var l = new DsLink(text);
+            Body.Controls.Add(l);
+            l.FitWidth();
+            l.Location = new Point(P(24), P(y));
+            return l;
+        }
+
+        /// <summary>Shows a line under "Check for updates" and makes room for it.</summary>
+        void ShowStatus(string text, Func<Theme, Color> color, bool asLink)
+        {
+            bool wasShown = status.Visible || statusLink.Visible;
+            status.Visible = !asLink;
+            statusLink.Visible = asLink;
+            int lines = 1;
+            if (asLink) { statusLink.Text = text; statusLink.FitWidth(); }
+            else
+            {
+                status.Text = text; status.Color = color;
+                lines = Math.Max(1, status.Lines);
+                status.Height = P(16) * lines;
+                status.Invalidate();
+            }
+            int extra = 24 + (lines - 1) * 16;   // one line: 24 more (as in the design); each extra line +16
+            if (extra != statusExtra || !wasShown)
+            {
+                int dy = P(extra) - P(statusExtra);
+                statusExtra = extra;
+                divider.Top += dy; fonts.Top += dy;
+                int bodyDesign = (int)Math.Round((fonts.Bottom + P(8 + 12)) / k);
+                SetBody(bodyDesign, 0);
+            }
+        }
+
+        void CheckNow()
+        {
+            if (checking) return;
+            checking = true;
+            ShowStatus(L.T("Checking for updates…"), t => t.TextSecondary, false);
+            Updater.CheckAsync(r =>
+            {
+                if (IsDisposed) return;
+                try
+                {
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        checking = false;
+                        if (IsDisposed) return;
+                        if (r.Ok && r.Newer)
+                        {
+                            releaseUrl = r.Url;
+                            ShowStatus(L.F("Copixy {0} is available — open the download page", r.Version), null, true);
+                        }
+                        else if (r.Ok)
+                            ShowStatus(L.F("You have the latest version ({0}).", AppInfo.Version), t => t.TextSecondary, false);
+                        else
+                        {
+                            string text;
+                            switch (r.Kind)
+                            {
+                                case Updater.Problem.Network: text = L.T("No connection to GitHub. Check your internet connection and try again."); break;
+                                case Updater.Problem.NoRelease: text = L.T("No published release found on GitHub."); break;
+                                case Updater.Problem.RateLimited: text = L.T("GitHub is limiting requests right now. Try again in an hour."); break;
+                                default: text = L.T("GitHub returned an unexpected answer. Try again later."); break;
+                            }
+                            ShowStatus(text, t => t.WarnText, false);
+                        }
+                    });
+                }
+                catch (InvalidOperationException) { }   // the window was closed meanwhile
+            });
+        }
+
+        /// <summary>Copixy logo 130 × 64 (light / dark), rendered for the screen scale.</summary>
+        class LogoBox : Control
+        {
+            public LogoBox()
+            {
+                SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint | ControlStyles.SupportsTransparentBackColor, true);
+                BackColor = Color.Transparent;
+            }
+            protected override void OnPaint(PaintEventArgs e)
+            {
+                var b = Res.Scaled(Ds.T.Dark ? "dlg-logo-dark" : "dlg-logo", Height);
+                if (b == null) return;
+                var g = e.Graphics;
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
+                int w = b.Height == Height ? b.Width : (int)Math.Round(b.Width * Height / (float)b.Height);
+                g.DrawImage(b, new Rectangle(0, 0, w, Height));
+            }
         }
     }
 }

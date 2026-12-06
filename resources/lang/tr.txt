@@ -1,0 +1,523 @@
+# Copixy — Türkçe
+# "@ " English (key), "= " translation. "\n" = line break.
+
+@ Copixy — Settings
+= Copixy — Ayarlar
+@ General
+= Genel
+@ Start with Windows
+= Windows ile başlat
+@ Check for updates automatically (once a day, via GitHub)
+= Güncellemeleri otomatik denetle (günde bir kez, GitHub üzerinden)
+@ Show coordinates
+= Koordinatları göster
+@ Hotkey
+= Kısayol
+@ press new keys
+= yeni tuşlara basın
+@ Toolbar size
+= Araç çubuğu boyutu
+@ Normal
+= Normal
+@ Compact
+= Kompakt
+@ Theme
+= Tema
+@ As in Windows
+= Windows'taki gibi
+@ Light
+= Açık
+@ Dark
+= Koyu
+@ Outside area dim
+= Alan dışını karart
+@ Language
+= Dil
+@ Saving
+= Kaydetme
+@ Folder
+= Klasör
+@ Browse
+= Gözat
+@ Folder for screenshots
+= Ekran görüntüleri klasörü
+@ Default format
+= Varsayılan biçim
+@ JPG quality
+= JPG kalitesi
+@ File name
+= Dosya adı
+@ Append
+= Ekle
+@ Number
+= Numara
+@ Date
+= Tarih
+@ Time
+= Saat
+@ Next #
+= Sonraki no
+@ Example:
+= Örnek:
+@ Ask for a file name when saving (Shift+click Save skips the dialog)
+= Kaydederken dosya adını sor (Kaydet'e Shift+tıklama pencereyi atlar)
+@ Tools
+= Araçlar
+@ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
+= Araç çubuğunda her zaman görünecek araçları seçin; diğerleri okun altına gider. Sıralarını değiştirmek için araçları sürükleyin.
+@ Please select at least one tool
+= Lütfen en az bir araç seçin
+@ Font
+= Yazı tipi
+@ Magnifier
+= Büyüteç
+@ Zoom
+= Yakınlaştırma
+@ Size
+= Boyut
+@ Precision cursor
+= Hassas imleç
+@ Precision cursor: guides and a ×10 area at the cursor (X copies the color)
+= Hassas imleç: kılavuzlar ve imleçte ×10 alan (X rengi kopyalar)
+@ Pixel mesh in the precision area
+= Hassas alanda piksel ızgarası
+@ Nudge
+= İnce kaydırma
+@ Nudge amount
+= Adım
+@ Shift + arrow keys move the capture area by this amount (with Ctrl they resize it). Hold Shift while dragging a side of the area to resize it in steps of this amount.
+= Shift + ok tuşları yakalama alanını bu kadar taşır (Ctrl ile boyutunu değiştirir). Alanın bir kenarını sürüklerken Shift'i basılı tutarak boyutu bu adımla değiştirin.
+@ Help
+= Yardım
+@ About
+= Hakkında
+@ Support
+= Destekle
+@ Reset
+= Sıfırla
+@ Cancel
+= İptal
+@ Save
+= Kaydet
+@ Close (Esc)
+= Kapat (Esc)
+@ Add a modifier (Ctrl, Alt or Win) to a regular key,\notherwise it will stop working in other programs.
+= Normal bir tuşa değiştirici (Ctrl, Alt veya Win) ekleyin,\naksi halde diğer programlarda çalışmaz.
+@ Line
+= Çizgi
+@ Polyline
+= Çoklu çizgi
+@ Pencil
+= Kalem
+@ Rectangle
+= Dikdörtgen
+@ Ellipse
+= Elips
+@ Text
+= Metin
+@ Cursor
+= İmleç
+@ Hand
+= El
+@ click to show / hide, drag to reorder
+= göstermek / gizlemek için tıklayın, sıralamak için sürükleyin
+@ Copixy — Help
+= Copixy — Yardım
+@ Action
+= Eylem
+@ Shortcut
+= Kısayol
+@ Close
+= Kapat
+@ Shortcuts
+= Klavye kısayolları
+@ About Copixy
+= Copixy hakkında
+@ Version {0}
+= Sürüm {0}
+@ (portable)
+= (taşınabilir)
+@ Created by {0}
+= Geliştiren: {0}
+@ © {0} {1}. All rights reserved.
+= © {0} {1}. Tüm hakları saklıdır.
+@ Support Copixy
+= Copixy'yi destekle
+@ Check for updates
+= Güncellemeleri denetle
+@ Interface font: Tahoma (part of Windows), Lato as a fallback.
+= Arayüz yazı tipi: Tahoma (Windows'un parçası), yedek olarak Lato.
+@ Bundled fonts: Lato and Inter (text tool) — SIL Open Font License 1.1
+= Dahil yazı tipleri: Lato ve Inter (metin aracı) — SIL Open Font License 1.1
+@ Checking for updates…
+= Güncellemeler denetleniyor…
+@ Copixy {0} is available — open the download page
+= Copixy {0} kullanılabilir — indirme sayfasını aç
+@ You have the latest version ({0}).
+= En son sürümü kullanıyorsunuz ({0}).
+@ No connection to GitHub. Check your internet connection and try again.
+= GitHub'a bağlantı yok. İnternet bağlantınızı kontrol edip yeniden deneyin.
+@ No published release found on GitHub.
+= GitHub'da yayımlanmış sürüm bulunamadı.
+@ GitHub is limiting requests right now. Try again in an hour.
+= GitHub şu anda istekleri sınırlıyor. Bir saat sonra yeniden deneyin.
+@ GitHub returned an unexpected answer. Try again later.
+= GitHub beklenmeyen bir yanıt verdi. Daha sonra yeniden deneyin.
+@ Copixy is free and has no ads. If it saves you time, you can support its development.
+= Copixy ücretsiz ve reklamsızdır. Size zaman kazandırıyorsa geliştirilmesini destekleyebilirsiniz.
+@ Open Boosty
+= Boosty'yi aç
+@ One-time or monthly, by bank card
+= Tek seferlik veya aylık, banka kartıyla
+@ Crypto
+= Kripto
+@ Copy
+= Kopyala
+@ Copied
+= Kopyalandı
+@ Couldn't access the clipboard. Select the address and press Ctrl+C.
+= Panoya erişilemedi. Adresi seçip Ctrl+C'ye basın.
+@ Send each coin only on the network shown — a transfer on another network will be lost. After pasting, check the first and last characters of the address.
+= Her coini yalnızca belirtilen ağda gönderin — başka ağdaki transfer kaybolur. Yapıştırdıktan sonra adresin ilk ve son karakterlerini kontrol edin.
+@ QR code
+= QR kodu
+@ Running in the system tray. Capture: {0} or click the tray icon.
+= Sistem tepsisinde çalışıyor. Yakalama: {0} veya simgeye tıklayın.
+@ Could not register {0} — it may be used by another program. Choose another one in Settings.
+= {0} kaydedilemedi — başka bir program kullanıyor olabilir. Ayarlar'dan başka bir tane seçin.
+@ Screen capture failed:
+= Ekran yakalanamadı:
+@ Saved
+= Kaydedildi
+@ Click to open the folder.
+= Klasörü açmak için tıklayın.
+@ Copixy {0} is available
+= Copixy {0} kullanılabilir
+@ You have version {0}. Click here to open the download page.
+= Sürümünüz {0}. İndirme sayfasını açmak için buraya tıklayın.
+@ Copixy is up to date
+= Copixy güncel
+@ No published release found on GitHub. Click here to open the releases page.
+= GitHub'da yayımlanmış sürüm bulunamadı. Sürümler sayfasını açmak için buraya tıklayın.
+@ GitHub returned an unexpected answer. Click here to open the releases page.
+= GitHub beklenmeyen bir yanıt verdi. Sürümler sayfasını açmak için buraya tıklayın.
+@ Couldn't check for updates
+= Güncellemeler denetlenemedi
+@ Hotkey {0} is used by another program. Choose another one.
+= {0} kısayolu başka bir program tarafından kullanılıyor. Başka bir tane seçin.
+@ Take screenshot
+= Ekran görüntüsü al
+@ Open screenshots folder
+= Ekran görüntüleri klasörünü aç
+@ Check for updates…
+= Güncellemeleri denetle…
+@ Settings…
+= Ayarlar…
+@ Exit
+= Çıkış
+@ Capture
+= Yakalama
+@ Take a screenshot
+= Ekran görüntüsü al
+@ Hotkey (PrtSc by default)
+= Kısayol (varsayılan PrtSc)
+@ Click the tray icon
+= Tepsi simgesine tıklayın
+@ Close capture
+= Yakalamayı kapat
+@ Selecting an area
+= Alan seçme
+@ Square selection
+= Kare seçim
+@ Shift + drag
+= Shift + sürükle
+@ Grow from the center
+= Merkezden büyüt
+@ Alt + drag
+= Alt + sürükle
+@ Select the whole monitor
+= Tüm monitörü seç
+@ Click without dragging
+= Sürüklemeden tıkla
+@ Move the frame
+= Çerçeveyi taşı
+@ Drag inside the frame (Move)
+= Çerçevenin içinde sürükle (Taşı)
+@ Move the frame with any tool
+= Çerçeveyi herhangi bir araçla taşı
+@ Hold Space + drag
+= Boşluk'u tut + sürükle
+@ Nudge the frame by 1 px
+= Çerçeveyi 1 px kaydır
+@ Arrow keys
+= Ok tuşları
+@ Nudge by the nudge amount
+= İnce kaydırma adımıyla kaydır
+@ Shift + arrow keys
+= Shift + ok tuşları
+@ Resize the frame
+= Çerçeveyi yeniden boyutlandır
+@ Ctrl + arrow keys (Shift: nudge amount)
+= Ctrl + ok tuşları (Shift: adım)
+@ Resize in nudge steps
+= Adım adım boyutlandır
+@ Shift + drag a side of the frame
+= Shift + çerçevenin bir kenarını sürükle
+@ Keep a square while resizing
+= Boyutlandırırken kare koru
+@ Shift + drag a corner
+= Shift + bir köşeyi sürükle
+@ Exact size
+= Tam boyut
+@ Type in the W / H fields, Enter
+= W / H alanlarına yazın, Enter
+@ Exact position
+= Tam konum
+@ Click x / y above the frame, type, Enter
+= Çerçevenin üstündeki x / y'ye tıklayın, yazın, Enter
+@ Move
+= Taşı
+@ M or V
+= M veya V
+@ Finish a polyline
+= Çoklu çizgiyi bitir
+@ Right-click or Enter
+= Sağ tıklama veya Enter
+@ Hand (pointing cursor)
+= El (işaret eden imleç)
+@ Eraser
+= Silgi
+@ More tools (not shown on the toolbar)
+= Diğer araçlar (araç çubuğunda olmayan)
+@ Chevron next to the tools — the picked one takes the last place
+= Araçların yanındaki ok — seçilen son sıraya geçer
+@ Choose the visible tools
+= Görünür araçları seç
+@ Settings → Tools
+= Ayarlar → Araçlar
+@ Drop the current tool
+= Geçerli aracı bırak
+@ Right-click
+= Sağ tıklama
+@ Drawing
+= Çizim
+@ Dashed on / off
+= Kesikli açık / kapalı
+@ Arrowhead on / off (line, polyline)
+= Ok ucu açık / kapalı (çizgi, çoklu çizgi)
+@ Filled rectangle / ellipse on / off
+= Dolu dikdörtgen / elips açık / kapalı
+@ Snap to 45° / square / circle
+= 45° / kare / daireye hizala
+@ Shift while drawing
+= Çizerken Shift
+@ Draw from the center
+= Merkezden çiz
+@ Alt while drawing
+= Çizerken Alt
+@ Opacity 10…90 % / 100 %
+= Opaklık %10…90 / %100
+@ Thickness, text or eraser size
+= Kalınlık, metin veya silgi boyutu
+@ Mouse wheel
+= Fare tekerleği
+@ Erase all drawings
+= Tüm çizimleri sil
+@ Delete the hovered text or cursor
+= İmlecin altındaki metni veya imleci sil
+@ Delete, or click ×
+= Delete veya × simgesine tıklayın
+@ New line
+= Yeni satır
+@ Finish editing
+= Düzenlemeyi bitir
+@ Esc, Ctrl+Enter, or click away
+= Esc, Ctrl+Enter veya dışarı tıklama
+@ Paste
+= Yapıştır
+@ Move the caret
+= Metin imlecini taşı
+@ Arrow keys, Home / End
+= Ok tuşları, Home / End
+@ Move by word / to the start or end
+= Kelime kelime / başa veya sona
+@ Delete before / after the caret
+= İmleçten önce / sonra sil
+@ Delete a word
+= Bir kelimeyi sil
+@ Edit existing text
+= Mevcut metni düzenle
+@ Click it
+= Üzerine tıklayın
+@ Move text
+= Metni taşı
+@ Drag it
+= Sürükleyin
+@ Show while held
+= Basılı tutarken göster
+@ Hold Z
+= Z'yi basılı tut
+@ Turn on
+= Aç
+@ Magnifier button on the toolbar
+= Araç çubuğundaki büyüteç düğmesi
+@ Turn off
+= Kapat
+@ Right-click, Esc, or pick a tool
+= Sağ tıklama, Esc veya bir araç seçin
+@ Precision cursor (on / off in Settings)
+= Hassas imleç (Ayarlar'da açık / kapalı)
+@ Guides and a ×10 area
+= Kılavuzlar ve ×10 alan
+@ While selecting an area
+= Alan seçerken
+@ ×10 area at the frame
+= Çerçevede ×10 alan
+@ Point at a frame edge or corner
+= Çerçevenin bir kenarına veya köşesine gelin
+@ Copy the color under the cursor
+= İmlecin altındaki rengi kopyala
+@ X (before the area is selected)
+= X (alan seçilmeden önce)
+@ Hide it for a while
+= Bir süre gizle
+@ Turn on the magnifier
+= Büyüteci aç
+@ Copy and save
+= Kopyalama ve kaydetme
+@ Copy to clipboard
+= Panoya kopyala
+@ Ctrl+C, Enter or double-click
+= Ctrl+C, Enter veya çift tıklama
+@ Save without the dialog
+= Pencere olmadan kaydet
+@ Ctrl+Shift+S or Shift+click Save
+= Ctrl+Shift+S veya Kaydet'e Shift+tıklama
+@ Undo
+= Geri al
+@ Redo
+= Yinele
+@ Ctrl+Y or Ctrl+Shift+Z
+= Ctrl+Y veya Ctrl+Shift+Z
+@ Bitcoin network
+= Bitcoin ağı
+@ Send only BTC on the Bitcoin network to this address.
+= Bu adrese yalnızca Bitcoin ağında BTC gönderin.
+@ TRON network (TRC20)
+= TRON ağı (TRC20)
+@ Send only USDT on the TRON network (TRC20) to this address.
+= Bu adrese yalnızca TRON ağında (TRC20) USDT gönderin.
+@ SOL, USDT or USDC on the Solana network
+= Solana ağında SOL, USDT veya USDC
+@ Send only SOL or Solana-network tokens (USDT, USDC) to this address.
+= Bu adrese yalnızca SOL veya Solana ağı tokenları (USDT, USDC) gönderin.
+@ Lightweight screenshot tool for Windows with annotations, a precision magnifier and pixel-exact area selection.
+= Windows için açıklamalar, hassas büyüteç ve piksel hassasiyetinde alan seçimi sunan hafif ekran görüntüsü aracı.
+@ Right-click to exit magnifier
+= Büyüteçten çıkmak için sağ tıklayın
+@ Edit sizes
+= Boyutları düzenle
+@ Erase all
+= Tümünü sil
+@ Could not copy to clipboard:
+= Panoya kopyalanamadı:
+@ Save screenshot
+= Ekran görüntüsünü kaydet
+@ Could not save the file:
+= Dosya kaydedilemedi:
+@ Screenshot Area Sizes
+= Yakalama alanı boyutları
+@ Width
+= Genişlik
+@ Height
+= Yükseklik
+@ Aspect ratio
+= En boy oranı
+@ Add new size
+= Yeni boyut
+@ Apply
+= Uygula
+@ Delete this size
+= Bu boyutu sil
+@ Width, px — type a number and press Enter
+= Genişlik, px — bir sayı yazıp Enter'a basın
+@ Height, px — type a number and press Enter
+= Yükseklik, px — bir sayı yazıp Enter'a basın
+@ Screenshot area sizes
+= Yakalama alanı boyutları
+@ More drawing tools
+= Diğer çizim araçları
+@ Small — 24 px
+= Küçük — 24 px
+@ Medium — 40 px
+= Orta — 40 px
+@ Large — 64 px
+= Büyük — 64 px
+@ Erase all drawings (Delete)
+= Tüm çizimleri sil (Delete)
+@ Color — click for the palette
+= Renk — palet için tıklayın
+@ Font weight
+= Yazı tipi kalınlığı
+@ Blend mode
+= Karışım modu
+@ Move area (M)
+= Alanı taşı (M)
+@ Eraser (E)
+= Silgi (E)
+@ Magnifier (or hold Z)\nRight-click to exit
+= Büyüteç (veya Z'yi basılı tutun)\nÇıkmak için sağ tıklayın
+@ Undo (Ctrl+Z)
+= Geri al (Ctrl+Z)
+@ Redo (Ctrl+Y)
+= Yinele (Ctrl+Y)
+@ Settings
+= Ayarlar
+@ Save (Ctrl+S)\nShift+click — save without dialog
+= Kaydet (Ctrl+S)\nShift+tıklama — pencere olmadan kaydet
+@ Copy to clipboard (Ctrl+C)
+= Panoya kopyala (Ctrl+C)
+@ Custom color…
+= Özel renk…
+@ Arrowhead on/off (A)
+= Ok ucu açık/kapalı (A)
+@ Filled shape on/off (F)
+= Dolgu açık/kapalı (F)
+@ Dashed on/off (D)
+= Kesikli açık/kapalı (D)
+@ Smaller (mouse wheel)
+= Daha küçük (fare tekerleği)
+@ Bigger (mouse wheel)
+= Daha büyük (fare tekerleği)
+@ Thinner (mouse wheel)
+= Daha ince (fare tekerleği)
+@ Thicker (mouse wheel)
+= Daha kalın (fare tekerleği)
+@ Less opaque (keys 1…0)
+= Daha az opak (1…0 tuşları)
+@ More opaque (keys 1…0)
+= Daha opak (1…0 tuşları)
+@ Multiply
+= Çarp
+@ Screen
+= Ekran
+@ Overlay
+= Kaplama
+@ Soft light
+= Yumuşak ışık
+@ Darken
+= Koyulaştır
+@ Lighten
+= Açıklaştır
+@ Difference
+= Fark
+@ Font weight: Light
+= İnce
+@ Font weight: Regular
+= Normal
+@ Font weight: Medium
+= Orta
+@ Font weight: SemiBold
+= Yarı kalın
+@ Font weight: Bold
+= Kalın
