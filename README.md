@@ -33,6 +33,11 @@ Requirements: Windows 10 or 11 (64-bit or 32-bit) — .NET Framework 4.8 is alre
 
 ## Screenshots
 
+**Start** — press PrtSc: guides and x / y coordinates follow the cursor, the Precision Area shows the pixels around it ×10
+with the color under the cursor (press X to copy its HEX code).
+
+<img src="docs/screenshots/08_Start.jpg" width="800" alt="Before selecting: precision cursor guides, coordinates, zoomed Precision Area and the color code under the cursor">
+
 **Annotate** — arrows, lines, polylines, highlighter, shapes (outlined, dashed or filled), text and cursor stamps;
 any color, thickness, opacity and blend mode.
 
