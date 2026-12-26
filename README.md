@@ -91,7 +91,7 @@ Run `Copixy.exe` — it goes to the system tray. Take a screenshot by:
 > *Settings → Accessibility → Keyboard → Use the Print screen key to open screen capture*, or pick another hotkey.
 
 ## Selecting an area
-Capture starts in Move mode: select an area, then copy or save it right away.
+Capture starts with the tool you used last (Move the first time; the eraser is not remembered): select an area, then draw, copy or save it right away.
 - Drag to draw a frame with handles on the corners and sides.
 - Resize by any corner, handle or side; drag inside the frame to move it.
 - **Shift** — square. **Alt** — grow from the center. **Shift+Alt** — square from the center.

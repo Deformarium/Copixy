@@ -71,6 +71,8 @@ namespace Copixy
         public const string DefaultToolOrder = "Line,Polyline,Pencil,Rect,Ellipse,Text,Cursor,Hand";
         public string ToolOrder = DefaultToolOrder;
         public string ToolsShown = "Line";
+        /// <summary>The tool picked last: the next capture starts with it (None = Move). The eraser is never stored.</summary>
+        public Tool LastTool = Tool.None;
         /// <summary>Nudge amount, px: Shift + arrow keys move (Ctrl: resize) the area by it; Shift + dragging a side resizes in steps of it.</summary>
         public int Nudge = 10;
 
@@ -243,6 +245,7 @@ namespace Copixy
             s.ToolOrder = Str(d, "ToolOrder", s.ToolOrder);
             s.ToolsShown = Str(d, "ToolsShown", s.ToolsShown);
             if (s.OrderedTools().FindIndex(s.IsToolShown) < 0) s.ToolsShown = "Line";   // at least one visible
+            if (!TryTool(Str(d, "LastTool", ""), out s.LastTool) || s.LastTool == Tool.Eraser) s.LastTool = Tool.None;
             s.Nudge = Clamp(I(d, "Nudge", s.Nudge), 1, 500);
             return s;
         }
@@ -291,6 +294,7 @@ namespace Copixy
             sb.AppendLine("Language=" + Language);
             sb.AppendLine("ToolOrder=" + ToolOrder);
             sb.AppendLine("ToolsShown=" + ToolsShown);
+            sb.AppendLine("LastTool=" + LastTool);
             sb.AppendLine("Nudge=" + Nudge);
             try { File.WriteAllText(FilePath, sb.ToString(), Encoding.UTF8); } catch { }
         }

@@ -1,5 +1,5 @@
 ﻿; Copixy installer — Inno Setup 6 (https://jrsoftware.org/isinfo.php)
-; Built by release.cmd (or the GitHub Actions workflow):  ISCC.exe /DAppVersion=2.0 installer\Copixy.iss
+; Built by release.cmd (or the GitHub Actions workflow):  ISCC.exe /DAppVersion=2.1 installer\Copixy.iss
 ; Output: dist\Copixy-Setup.exe
 ;
 ; - Installs for the current user by default (%LOCALAPPDATA%\Programs\Copixy, no admin rights needed);
@@ -9,7 +9,7 @@
 ;   Screenshots are never touched.
 
 #ifndef AppVersion
-  #define AppVersion "2.0"
+  #define AppVersion "2.1"
 #endif
 #define AppExe "Copixy.exe"
 #define RunKey "Software\Microsoft\Windows\CurrentVersion\Run"

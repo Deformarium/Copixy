@@ -27,6 +27,41 @@ namespace Copixy
             p.LineJoin = LineJoin.Round;
             return p;
         }
+
+        /// <summary>Pen of the Line and Polyline tools: flat ends exactly at the clicked points, square dashes.</summary>
+        protected Pen MakeLinePen(bool dashed)
+        {
+            var p = new Pen(Color, Width) { StartCap = LineCap.Flat, EndCap = LineCap.Flat, LineJoin = LineJoin.Round };
+            // the same rhythm as the round dashes of the shapes (2 + two half-width caps, 1.2 clear)
+            if (dashed) { p.DashCap = DashCap.Flat; p.DashPattern = new float[] { 3f, 1.2f }; }
+            return p;
+        }
+
+        /// <summary>
+        /// Arrowhead with a sharp tip exactly at b. Returns the point where the line has to end (inside the head),
+        /// or a itself when the arrow is so short that the head covers it all.
+        /// </summary>
+        protected PointF DrawArrowHead(Graphics g, PointF a, PointF b)
+        {
+            const float Slope = 0.55f;   // half width / length
+            float dx = b.X - a.X, dy = b.Y - a.Y;
+            float len = (float)Math.Sqrt(dx * dx + dy * dy);
+            if (len < 0.01f) return a;
+            float ux = dx / len, uy = dy / len;
+            float head = Math.Min(len, Math.Max(12f, Width * 3.6f) + Math.Max(1f, Width * 0.5f));
+            float half = head * Slope;
+            var basePt = new PointF(b.X - ux * head, b.Y - uy * head);
+            using (var br = new SolidBrush(Color))
+                g.FillPolygon(br, new[]
+                {
+                    b,
+                    new PointF(basePt.X - uy * half, basePt.Y + ux * half),
+                    new PointF(basePt.X + uy * half, basePt.Y - ux * half)
+                });
+            // the flat end of the line stays where the head is wider than the line
+            float back = Math.Max(head * 0.6f, Width / 2 / Slope + 1);
+            return back >= len ? a : new PointF(b.X - ux * back, b.Y - uy * back);
+        }
     }
 
     class LineShape : Shape
@@ -45,39 +80,11 @@ namespace Copixy
         public override void Draw(Graphics g)
         {
             if (IsEmpty) return;
-            using (var p = MakePen())
+            using (var p = MakeLinePen(Dashed))
             {
-                if (Dashed)
-                {
-                    p.DashCap = DashCap.Round;
-                    p.DashPattern = new float[] { 2f, 2.2f };
-                }
                 if (!Arrow) { g.DrawLine(p, A, B); return; }
-
-                float dx = B.X - A.X, dy = B.Y - A.Y;
-                float len = (float)Math.Sqrt(dx * dx + dy * dy);
-                float ux = dx / len, uy = dy / len;
-                float head = Math.Max(12f, Width * 3.6f);
-                if (head > len * 0.8f) head = len * 0.8f;
-                float half = head * 0.55f;
-                var basePt = new PointF(B.X - ux * head, B.Y - uy * head);
-                // end the line slightly inside the arrowhead so the tip stays sharp
-                var lineEnd = new PointF(B.X - ux * head * 0.6f, B.Y - uy * head * 0.6f);
-                g.DrawLine(p, A, lineEnd);
-                var tri = new[]
-                {
-                    B,
-                    new PointF(basePt.X - uy * half, basePt.Y + ux * half),
-                    new PointF(basePt.X + uy * half, basePt.Y - ux * half)
-                };
-                using (var path = new GraphicsPath())
-                using (var br = new SolidBrush(Color))
-                using (var edge = new Pen(Color, Math.Max(1f, Width * 0.5f)) { LineJoin = LineJoin.Round })
-                {
-                    path.AddPolygon(tri);
-                    g.FillPath(br, path);
-                    g.DrawPath(edge, path);
-                }
+                PointF end = DrawArrowHead(g, A, B);
+                if (end != A) g.DrawLine(p, A, end);
             }
         }
     }
@@ -100,19 +107,21 @@ namespace Copixy
         {
             if (Points.Count < 2) return;
             var pts = new List<PointF>(Points);
-            using (var p = MakePen())
+            using (var p = MakeLinePen(Dashed))
+            using (var path = new GraphicsPath())
             {
-                if (Dashed) { p.DashCap = DashCap.Round; p.DashPattern = new float[] { 2f, 2.2f }; }
+                int last = pts.Count - 1;
                 if (Arrow)
                 {
-                    // the last segment ends in an arrowhead, like the Line tool
-                    var last = new LineShape { A = pts[pts.Count - 2], B = pts[pts.Count - 1], Arrow = true, Dashed = Dashed, Color = Color, Width = Width };
-                    pts.RemoveAt(pts.Count - 1);
-                    if (pts.Count >= 2) g.DrawLines(p, pts.ToArray());
-                    last.Draw(g);
-                    return;
+                    // the last segment ends in an arrowhead, like the Line tool; one path, so the corners stay joined
+                    PointF end = DrawArrowHead(g, pts[last - 1], pts[last]);
+                    if (end == pts[last - 1]) pts.RemoveAt(last); else pts[last] = end;
+                    if (pts.Count < 2) return;
                 }
-                g.DrawLines(p, pts.ToArray());
+                path.AddLines(pts.ToArray());
+                // back at the first point: join the ends instead of leaving a notch between two flat caps
+                if (!Arrow && pts.Count > 3 && pts[0] == pts[last]) path.CloseFigure();
+                g.DrawPath(p, path);
             }
         }
     }

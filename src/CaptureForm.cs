@@ -34,7 +34,7 @@ namespace Copixy
         Rectangle selStart;
 
         // ---- drawing ----
-        Tool tool = Tool.None;      // default: Move (plain screenshot)
+        Tool tool = Tool.None;      // None = Move; starts with the tool used last (Settings.LastTool)
         readonly List<Shape> shapes = new List<Shape>();
         readonly List<Shape> redo = new List<Shape>();
         Shape cur;
@@ -229,6 +229,13 @@ namespace Copixy
             Point c = Cursor.Position;
             scale = Native.ScaleAt(c);
             compact = S.UiSize == 1;
+
+            // start with the tool used last; a menu tool takes the slot next to the chevron, as when it is picked
+            if (DrawToolIndex(S.LastTool) >= 0)
+            {
+                tool = lastDrawTool = S.LastTool;
+                if (!BarTools().Contains(tool)) slotTool = tool;
+            }
         }
 
         protected override CreateParams CreateParams
@@ -2121,7 +2128,7 @@ namespace Copixy
                 if (zoomSticky) { SetZoomSticky(false); return; }   // exit the magnifier; the previous tool stays active
                 if (editing != null) { CommitText(); Redraw(true); return; }
                 if (!hasSel) { Close(); return; }
-                if (tool != Tool.None) { SetTool(Tool.None); return; }
+                if (tool != Tool.None) { SetTool(Tool.None, false); return; }   // a step towards closing, not a choice of Move
                 Close();
                 return;
             }
@@ -2991,8 +2998,10 @@ namespace Copixy
         //  Actions
         // =====================================================================
 
-        void SetTool(Tool t)
+        /// <param name="remember">the next capture starts with this tool (the eraser is skipped: there is nothing to erase yet)</param>
+        void SetTool(Tool t, bool remember = true)
         {
+            if (remember && t != Tool.Eraser) S.LastTool = t;
             CommitText();
             FinishPolyline();
             if (zoomSticky) SetZoomSticky(false);   // picking a tool ends the magnifier (the precision cursor comes back)
