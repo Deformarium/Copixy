@@ -12,6 +12,10 @@
 = Проверять обновления автоматически (раз в день, через GitHub)
 @ Show coordinates
 = Показывать координаты
+@ Show toolbar tooltips
+= Показывать подсказки на панели инструментов
+@ Capture sound
+= Звук захвата
 @ Hotkey
 = Горячая клавиша
 @ press new keys
@@ -60,14 +64,16 @@
 = След. №
 @ Example:
 = Пример:
-@ Ask for a file name when saving (Shift+click Save skips the dialog)
-= Спрашивать имя файла при сохранении (Shift+клик по «Сохранить» — без диалога)
+@ Ask for a file name when saving (Ctrl+click Save skips the dialog)
+= Спрашивать имя файла при сохранении (Ctrl+щелчок по «Сохранить» — без диалога)
 @ Tools
 = Инструменты
 @ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
 = Отметьте инструменты, которые всегда видны на панели; остальные уходят под шеврон. Перетаскивайте инструменты, чтобы изменить их порядок.
 @ Please select at least one tool
 = Выберите хотя бы один инструмент
+@ Remember last used tool
+= Запоминать последний инструмент
 @ Text annotations
 = Текстовые надписи
 @ Font
@@ -398,8 +404,8 @@
 = Ctrl+C, Enter или двойной щелчок
 @ Save without the dialog
 = Сохранить без диалога
-@ Ctrl+Shift+S or Shift+click Save
-= Ctrl+Shift+S или Shift+щелчок по «Сохранить»
+@ Ctrl + click Save
+= Ctrl + щелчок по «Сохранить»
 @ Undo
 = Отменить
 @ Redo
@@ -482,12 +488,56 @@
 = Повторить (Ctrl+Y)
 @ Settings
 = Настройки
-@ Save (Ctrl+S)\nShift+click — save without dialog
-= Сохранить (Ctrl+S)\nShift+щелчок — без диалога
-@ Copy to clipboard (Ctrl+C)
-= Копировать в буфер обмена (Ctrl+C)
+@ Save (Ctrl+S)\nCtrl+click — without dialog\nShift+click — with a delay\nCtrl+Shift+click — with a delay, without dialog
+= Сохранить (Ctrl+S)\nCtrl+щелчок — без диалога\nShift+щелчок — с задержкой\nCtrl+Shift+щелчок — с задержкой, без диалога
+@ Copy to clipboard (Ctrl+C)\nShift+click — with a delay
+= Копировать в буфер обмена (Ctrl+C)\nShift+щелчок — с задержкой
 @ Custom color…
 = Свой цвет…
+@ Object Mode on/off (B)\nMove, resize and edit what you have drawn
+= Режим объектов вкл./выкл. (B)\nНарисованное можно двигать, масштабировать и менять
+@ Object Mode on / off
+= Режим объектов вкл. / выкл.
+@ Objects
+= Объекты
+@ Select an object
+= Выделить объект
+@ Click it with any tool except the eraser
+= Щелчок любым инструментом, кроме ластика
+@ Draw or type over an object
+= Рисовать или писать поверх объекта
+@ Hold Ctrl
+= Удерживать Ctrl
+@ Move the object
+= Переместить объект
+@ Drag it, or arrow keys (Shift: nudge amount)
+= Перетащить или стрелки (Shift: величина шага)
+@ Resize or rotate
+= Изменить размер или повернуть
+@ Drag the handles of the frame
+= Тянуть за ручки рамки
+@ Change a line or polyline
+= Изменить линию или ломаную
+@ Drag its anchor points
+= Тянуть за опорные точки
+@ Change the size of a cursor or hand
+= Изменить размер курсора или руки
+@ Click it and pick a size, or mouse wheel
+= Щёлкнуть и выбрать размер или колесо мыши
+@ Keep proportions / turn by 15° / snap to 45°
+= Сохранить пропорции / поворот по 15° / привязка к 45°
+@ Shift while dragging
+= Shift при перетаскивании
+@ Resize from the center
+= Изменить размер от центра
+@ Alt while dragging
+= Alt при перетаскивании
+@ Delete the object
+= Удалить объект
+@ Deselect
+= Снять выделение
+@ Esc, or click an empty place
+= Esc или щелчок по пустому месту
 @ Arrowhead on/off (A)
 = Стрелка вкл./выкл. (A)
 @ Filled shape on/off (F)
@@ -532,3 +582,77 @@
 = Жирный
 
 # ---------- fonts (text toolbar) ----------
+
+# ---------- delayed capture ----------
+@ Delayed capture
+= Отложенный снимок
+@ Delay
+= Задержка
+@ seconds
+= сек.
+@ Countdown
+= Отсчёт
+@ Delayed capture sounds
+= Звуки отложенного снимка
+@ Bottom right corner
+= Правый нижний угол
+@ Bottom left corner
+= Левый нижний угол
+@ Top right corner
+= Правый верхний угол
+@ Top left corner
+= Левый верхний угол
+@ Center of the screen
+= По центру экрана
+@ Next to the cursor
+= Рядом с курсором
+@ Hotkey (Shift + PrtSc by default)
+= Горячая клавиша (по умолчанию Shift + PrtSc)
+@ Capture right away during the countdown
+= Снять сразу, не дожидаясь отсчёта
+@ Press the hotkey again
+= Нажать горячую клавишу ещё раз
+@ Cancel the countdown
+= Отменить отсчёт
+@ Esc, click the countdown or the tray icon
+= Esc, щелчок по отсчёту или по значку в трее
+@ Screenshot copied to the clipboard
+= Снимок скопирован в буфер обмена
+@ Whole screen
+= Весь экран
+@ Capture all monitors (off: only the one with the cursor)
+= Снимать все мониторы (выкл.: только тот, где курсор)
+@ To a file
+= В файл
+@ To a file, delayed
+= В файл с задержкой
+@ Copy, delayed
+= В буфер с задержкой
+@ Whole screen to a file
+= Весь экран в файл
+@ Whole screen to a file in {0} s
+= Весь экран в файл через {0} с
+@ Whole screen to a file after the countdown
+= Весь экран в файл после отсчёта
+@ Hotkey (Ctrl + PrtSc by default)
+= Горячая клавиша (по умолчанию Ctrl + PrtSc)
+@ Hotkey (Ctrl + Shift + PrtSc by default)
+= Горячая клавиша (по умолчанию Ctrl + Shift + PrtSc)
+@ The hotkeys must be different.
+= Горячие клавиши должны различаться.
+@ Whole screen to the clipboard after the countdown
+= Весь экран в буфер обмена после отсчёта
+@ Whole screen to the clipboard in {0} s
+= Весь экран в буфер через {0} с
+@ Copy the area after the countdown
+= Скопировать область после отсчёта
+@ Shift+C or Shift + click Copy
+= Shift+C или Shift + щелчок по «Копировать»
+@ Save the area after the countdown
+= Сохранить область после отсчёта
+@ Shift+S or Shift + click Save
+= Shift+S или Shift + щелчок по «Сохранить»
+@ The same without the dialog
+= То же без диалога
+@ Ctrl+Shift+S or Ctrl + Shift + click Save
+= Ctrl+Shift+S или Ctrl + Shift + щелчок по «Сохранить»

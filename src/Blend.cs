@@ -52,8 +52,8 @@ namespace Copixy
         /// <summary>Applies a shape to target. origin is the world coordinate of target's (0,0).</summary>
         public static void Apply(Bitmap target, Point origin, Shape s, Bitmap shot, bool asObject = false)
         {
-            // cursors and text are objects above the drawings; they are not baked into the canvas
-            if (!asObject && (s is StampShape || s is TextShape)) return;
+            // objects (cursors, text, shapes drawn in Object Mode) are above the drawings; they are not baked into the canvas
+            if (!asObject && (s.Obj || s is StampShape || s is TextShape)) return;
             var targetWorld = new Rectangle(origin, target.Size);
 
             if (s is EraseAllShape)

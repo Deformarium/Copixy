@@ -18,12 +18,12 @@ namespace Copixy
     {
         readonly Settings S;
 
-        DsCheck chkAutoStart, chkUpdates, chkDialog, chkNum, chkDate, chkTime, chkPrecision, chkMesh, chkCoords;
-        HotkeyBox hotkey;
+        DsCheck chkAutoStart, chkUpdates, chkDialog, chkNum, chkDate, chkTime, chkPrecision, chkMesh, chkCoords, chkTips, chkRemember, chkSound, chkDelaySound, chkAllScreens;
+        HotkeyBox hotkey, hotkeyDelay, hotkeyFile, hotkeyFileDelay;
         DsTextField txtFolder, txtBase;
         DsRadio rbPng, rbJpg;
-        DsDropdown cmbUiSize, cmbTheme, cmbDim, cmbQuality, cmbLang;
-        DsSpin numCounter, numZoom, numZoomSize;
+        DsDropdown cmbUiSize, cmbTheme, cmbDim, cmbQuality, cmbLang, cmbBadge;
+        DsSpin numCounter, numZoom, numZoomSize, numDelay;
         DsCombo cmbNudge;
         DsText lblPreview;
         DsToolPicker tools;
@@ -46,10 +46,10 @@ namespace Copixy
             chkAutoStart = AddCheck(c, "Start with Windows", 8);
             chkUpdates = AddCheck(c, "Check for updates automatically (once a day, via GitHub)", 4);
             chkCoords = AddCheck(c, "Show coordinates", 4);
+            chkTips = AddCheck(c, "Show toolbar tooltips", 4);
+            chkSound = AddCheck(c, "Capture sound", 4);
             AddDivider(c, 8);
-            hotkey = new HotkeyBox();
-            var hk = new DsTextField(hotkey) { BaseColor = Dk.CardBase, LookEditable = true };
-            AddRow(c, "Hotkey", 8, It(hk, 234, 28), It(Txt("press new keys", t => t.TextTertiary), -1, 16, 12));
+            hotkey = AddHotkeyRow(c, "Hotkey");
             cmbUiSize = AddDropdownRow(c, "Toolbar size", new[] { L.T("Normal"), L.T("Compact") });
             cmbTheme = AddDropdownRow(c, "Theme", new[] { L.T("As in Windows"), L.T("Light"), L.T("Dark") });
             var dims = new List<string>();
@@ -58,6 +58,24 @@ namespace Copixy
             var langs = new List<string> { L.T("As in Windows") };
             langs.AddRange(L.Names);
             cmbLang = AddDropdownRow(c, "Language", langs);
+
+            // ---------- Whole screen ----------
+            c = Card("Whole screen");
+            hotkeyFile = AddHotkeyRow(c, "To a file");
+            hotkeyFileDelay = AddHotkeyRow(c, "To a file, delayed");
+            hotkeyDelay = AddHotkeyRow(c, "Copy, delayed");
+            chkAllScreens = AddCheck(c, "Capture all monitors (off: only the one with the cursor)", 8);   // one switch for all three hotkeys
+
+            // ---------- Delayed capture ----------
+            c = Card("Delayed capture");
+            numDelay = new DsSpin(1, 60, 3) { BaseColor = Dk.CardBase };
+            AddRow(c, "Delay", 8, It(numDelay, 74, 28), It(Txt("seconds"), -1, 16, 8));
+            cmbBadge = AddDropdownRow(c, "Countdown", new[]
+            {
+                L.T("Bottom right corner"), L.T("Bottom left corner"), L.T("Top right corner"), L.T("Top left corner"),
+                L.T("Center of the screen"), L.T("Next to the cursor")
+            });
+            chkDelaySound = AddCheck(c, "Delayed capture sounds", 8);
 
             // ---------- Saving ----------
             c = Card("Saving");
@@ -80,7 +98,7 @@ namespace Copixy
             AddRow(c, "Append", 8, It(chkNum, -1, 24), It(chkDate, -1, 24, 12), It(chkTime, -1, 24, 12),
                 It(new DsDivider(), 1, 20, 12), It(Txt("Next #"), -1, 16, 12), It(numCounter, 79, 28, 8));
             lblPreview = AddLine(c, "", 8, t => t.TextTertiary);
-            chkDialog = AddCheck(c, "Ask for a file name when saving (Shift+click Save skips the dialog)", 8);
+            chkDialog = AddCheck(c, "Ask for a file name when saving (Ctrl+click Save skips the dialog)", 8);
 
             // ---------- Tools ----------
             c = Card("Tools");
@@ -90,6 +108,7 @@ namespace Copixy
             toolsWarning = AddFree(c, new DsNote(L.T("Please select at least one tool")), -1, 40, 8);
             toolsWarning.Visible = false;
             tools.Changed += delegate { UpdateTools(); };
+            chkRemember = AddCheck(c, "Remember last used tool", 8);
 
             // ---------- Magnifier ----------
             c = Card("Magnifier");
@@ -199,6 +218,14 @@ namespace Copixy
         void AddRow(CardDef c, string label, int gap, params Item[] items)
         {
             Add(c, new Block { Kind = BlockKind.Row, Label = Txt(label), Gap = gap, Items = items });
+        }
+
+        HotkeyBox AddHotkeyRow(CardDef c, string label)
+        {
+            var box = new HotkeyBox();
+            var field = new DsTextField(box) { BaseColor = Dk.CardBase, LookEditable = true };
+            AddRow(c, label, 8, It(field, 234, 28), It(Txt("press new keys", t => t.TextTertiary), -1, 16, 12));
+            return box;
         }
 
         DsDropdown AddDropdownRow(CardDef c, string label, IEnumerable<string> items)
@@ -358,6 +385,12 @@ namespace Copixy
             chkAutoStart.Checked = v.AutoStart;
             chkUpdates.Checked = v.CheckUpdates;
             hotkey.Set(v.HotKey, v.HotMods, v.HotWin);
+            hotkeyDelay.Set(v.DelayKey, v.DelayMods, v.DelayWin);
+            hotkeyFile.Set(v.FileKey, v.FileMods, v.FileWin);
+            hotkeyFileDelay.Set(v.FileDelayKey, v.FileDelayMods, v.FileDelayWin);
+            chkAllScreens.Checked = v.AllScreens;
+            numDelay.Value = Settings.Clamp(v.DelaySeconds, 1, 60);
+            cmbBadge.SelectedIndex = Settings.Clamp(v.DelayBadge, 0, CountdownBadge.Positions - 1);
             cmbUiSize.SelectedIndex = Settings.Clamp(v.UiSize, 0, 1);
             cmbTheme.SelectedIndex = Settings.Clamp(v.Theme, 0, 2);
             cmbDim.SelectedIndex = Settings.Clamp(v.DimPercent / 10, 0, 9);
@@ -379,6 +412,10 @@ namespace Copixy
             chkPrecision.Checked = v.Precision;
             chkMesh.Checked = v.PrecisionMesh;
             chkCoords.Checked = v.ShowCoords;
+            chkTips.Checked = v.ShowTips;
+            chkSound.Checked = v.CaptureSound;
+            chkDelaySound.Checked = v.DelaySound;
+            chkRemember.Checked = v.RememberTool;
             chkMesh.Enabled = v.Precision;
             int li = Array.IndexOf(L.Codes, v.Language);
             cmbLang.SelectedIndex = li < 0 ? 0 : li + 1;
@@ -422,11 +459,18 @@ namespace Copixy
 
         bool Apply()
         {
-            if (hotkey.Key != Keys.None && !hotkey.IsReasonable)
+            var boxes = new[] { hotkey, hotkeyFile, hotkeyFileDelay, hotkeyDelay };
+            for (int i = 0; i < boxes.Length; i++)
             {
-                MessageBox.Show(this, L.T("Add a modifier (Ctrl, Alt or Win) to a regular key,\notherwise it will stop working in other programs."),
-                    L.T("Hotkey"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                hotkey.Focus();
+                var b = boxes[i];
+                if (b.Key == Keys.None) continue;
+                string problem = null;
+                if (!b.IsReasonable) problem = "Add a modifier (Ctrl, Alt or Win) to a regular key,\notherwise it will stop working in other programs.";
+                else if (Array.FindIndex(boxes, 0, i, o => o.Key == b.Key && o.Mods == b.Mods && o.Win == b.Win) >= 0) problem = "The hotkeys must be different.";
+                if (problem == null) continue;
+                MessageBox.Show(this, L.T(problem), L.T("Hotkey"), MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                Scroller.EnsureVisible(b.Parent);
+                b.Focus();
                 return false;
             }
             if (tools.ShownCount == 0) { Scroller.EnsureVisible(toolsWarning); return false; }
@@ -444,6 +488,18 @@ namespace Copixy
             S.HotKey = hotkey.Key;
             S.HotMods = hotkey.Mods;
             S.HotWin = hotkey.Win;
+            S.DelayKey = hotkeyDelay.Key;
+            S.DelayMods = hotkeyDelay.Mods;
+            S.DelayWin = hotkeyDelay.Win;
+            S.FileKey = hotkeyFile.Key;
+            S.FileMods = hotkeyFile.Mods;
+            S.FileWin = hotkeyFile.Win;
+            S.FileDelayKey = hotkeyFileDelay.Key;
+            S.FileDelayMods = hotkeyFileDelay.Mods;
+            S.FileDelayWin = hotkeyFileDelay.Win;
+            S.AllScreens = chkAllScreens.Checked;
+            S.DelaySeconds = numDelay.Value;
+            S.DelayBadge = Math.Max(0, cmbBadge.SelectedIndex);
             S.SaveFolder = folder;
             S.Format = rbJpg.Checked ? "jpg" : "png";
             S.JpgQuality = Qualities[Math.Max(0, cmbQuality.SelectedIndex)];
@@ -458,6 +514,10 @@ namespace Copixy
             S.Precision = chkPrecision.Checked;
             S.PrecisionMesh = chkMesh.Checked;
             S.ShowCoords = chkCoords.Checked;
+            S.ShowTips = chkTips.Checked;
+            S.CaptureSound = chkSound.Checked;
+            S.DelaySound = chkDelaySound.Checked;
+            S.RememberTool = chkRemember.Checked;
             string lang = cmbLang.SelectedIndex > 0 ? L.Codes[cmbLang.SelectedIndex - 1] : "";
             if (lang != S.Language) { S.Language = lang; L.Init(lang); }   // windows opened from now on use it
             S.ToolOrder = tools.OrderText;

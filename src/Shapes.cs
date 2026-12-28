@@ -13,7 +13,83 @@ namespace Copixy
         public float Width;
         public BlendMode Mode = BlendMode.Normal;
         public float Opacity = 1f;
+
+        // ---- Object Mode (see ObjectEdit.cs) ----
+        static int lastId;
+        /// <summary>Stays the same in copies: finds the selected object again after undo / redo.</summary>
+        public int Id = ++lastId;
+        /// <summary>Drawn in Object Mode: lives in the object layer and can be selected and edited.</summary>
+        public bool Obj;
+        /// <summary>Rotation in degrees around the centre of Box (rectangles, ellipses, pencil).</summary>
+        public float Angle;
+
         public abstract void Draw(Graphics g);
+        /// <summary>An independent copy. Objects are never changed in place once they are in the undo history.</summary>
+        public virtual Shape Clone() { return (Shape)MemberwiseClone(); }
+        /// <summary>Geometry before the rotation, without the line thickness.</summary>
+        public virtual RectangleF Box { get { return RectangleF.Empty; } }
+        /// <summary>Fits the shape into a new box; the edges may be swapped (mirrored).</summary>
+        public virtual void SetBox(float l, float t, float r, float b) { }
+        public virtual void Offset(float dx, float dy) { }
+        /// <summary>Outline for hit tests, before the rotation (null: nothing to hit).</summary>
+        protected virtual GraphicsPath HitPath() { return null; }
+        protected virtual bool HitInside { get { return false; } }
+
+        /// <summary>Is the point on the drawn line (or on the fill), within tol pixels?</summary>
+        public bool Hit(PointF p, float tol)
+        {
+            var c = Center(Box);
+            if (Angle != 0) p = Rotate(p, c, -Angle);
+            using (var path = HitPath())
+            {
+                if (path == null) return false;
+                if (HitInside && path.IsVisible(p)) return true;
+                using (var pen = new Pen(Color.Black, (HitInside ? 0 : Width) + 2 * tol) { LineJoin = LineJoin.Round, StartCap = LineCap.Round, EndCap = LineCap.Round })
+                    return path.IsOutlineVisible(p, pen);
+            }
+        }
+
+        public static PointF Center(RectangleF r) { return new PointF(r.X + r.Width / 2, r.Y + r.Height / 2); }
+
+        public static PointF Rotate(PointF p, PointF c, float deg)
+        {
+            double a = deg * Math.PI / 180, cos = Math.Cos(a), sin = Math.Sin(a);
+            double x = p.X - c.X, y = p.Y - c.Y;
+            return new PointF((float)(c.X + x * cos - y * sin), (float)(c.Y + x * sin + y * cos));
+        }
+
+        /// <summary>Corners of r (top left, top right, bottom right, bottom left), rotated by Angle around c.</summary>
+        public PointF[] Corners(RectangleF r, PointF c)
+        {
+            var q = new[] { new PointF(r.Left, r.Top), new PointF(r.Right, r.Top), new PointF(r.Right, r.Bottom), new PointF(r.Left, r.Bottom) };
+            if (Angle != 0) for (int i = 0; i < 4; i++) q[i] = Rotate(q[i], c, Angle);
+            return q;
+        }
+
+        public static RectangleF BoundsOf(IList<PointF> pts)
+        {
+            if (pts.Count == 0) return RectangleF.Empty;
+            float l = pts[0].X, t = pts[0].Y, r = l, b = t;
+            foreach (var p in pts) { l = Math.Min(l, p.X); t = Math.Min(t, p.Y); r = Math.Max(r, p.X); b = Math.Max(b, p.Y); }
+            return RectangleF.FromLTRB(l, t, r, b);
+        }
+
+        protected RectangleF RotatedExtent(RectangleF r)
+        {
+            return Angle == 0 ? r : BoundsOf(Corners(r, Center(Box)));
+        }
+
+        /// <summary>Turns the drawing by Angle; the caller restores the state.</summary>
+        protected GraphicsState Turn(Graphics g)
+        {
+            var st = g.Save();
+            var c = Center(Box);
+            g.TranslateTransform(c.X, c.Y);
+            g.RotateTransform(Angle);
+            g.TranslateTransform(-c.X, -c.Y);
+            return st;
+        }
+
         /// <summary>Area the shape may touch (world coordinates).</summary>
         public abstract RectangleF Extent(Graphics g);
 
@@ -71,6 +147,10 @@ namespace Copixy
 
         public bool IsEmpty { get { return Math.Abs(A.X - B.X) < 1 && Math.Abs(A.Y - B.Y) < 1; } }
 
+        public override RectangleF Box { get { return BoundsOf(new[] { A, B }); } }
+        public override void Offset(float dx, float dy) { A = new PointF(A.X + dx, A.Y + dy); B = new PointF(B.X + dx, B.Y + dy); }
+        protected override GraphicsPath HitPath() { var p = new GraphicsPath(); p.AddLine(A, B); return p; }
+
         public override RectangleF Extent(Graphics g)
         {
             var r = RectangleF.FromLTRB(Math.Min(A.X, B.X), Math.Min(A.Y, B.Y), Math.Max(A.X, B.X), Math.Max(A.Y, B.Y));
@@ -92,8 +172,20 @@ namespace Copixy
     /// <summary>Broken line: click adds a vertex, the last segment follows the mouse, right-click ends.</summary>
     class PolylineShape : Shape
     {
-        public readonly List<PointF> Points = new List<PointF>();
+        public List<PointF> Points = new List<PointF>();
         public bool Dashed, Arrow;
+
+        /// <summary>The last point is back at the first one.</summary>
+        public bool IsClosed { get { return Points.Count > 3 && Points[0] == Points[Points.Count - 1]; } }
+
+        public override Shape Clone() { var c = (PolylineShape)base.Clone(); c.Points = new List<PointF>(Points); return c; }
+        public override RectangleF Box { get { return BoundsOf(Points); } }
+        public override void Offset(float dx, float dy) { for (int i = 0; i < Points.Count; i++) Points[i] = new PointF(Points[i].X + dx, Points[i].Y + dy); }
+        protected override GraphicsPath HitPath()
+        {
+            if (Points.Count < 2) return null;
+            var p = new GraphicsPath(); p.AddLines(Points.ToArray()); return p;
+        }
 
         public override RectangleF Extent(Graphics g)
         {
@@ -120,7 +212,7 @@ namespace Copixy
                 }
                 path.AddLines(pts.ToArray());
                 // back at the first point: join the ends instead of leaving a notch between two flat caps
-                if (!Arrow && pts.Count > 3 && pts[0] == pts[last]) path.CloseFigure();
+                if (!Arrow && IsClosed) path.CloseFigure();
                 g.DrawPath(p, path);
             }
         }
@@ -128,19 +220,51 @@ namespace Copixy
 
     class PencilShape : Shape
     {
-        public readonly List<PointF> Points = new List<PointF>();
+        public List<PointF> Points = new List<PointF>();
+
+        public override Shape Clone() { var c = (PencilShape)base.Clone(); c.Points = new List<PointF>(Points); return c; }
+        public override RectangleF Box { get { return BoundsOf(Points); } }
+        public override void Offset(float dx, float dy) { for (int i = 0; i < Points.Count; i++) Points[i] = new PointF(Points[i].X + dx, Points[i].Y + dy); }
+        public override void SetBox(float l, float t, float r, float b)
+        {
+            var o = Box;
+            for (int i = 0; i < Points.Count; i++)
+            {
+                // a perfectly straight stroke has no width (or height) to stretch
+                float x = o.Width < 0.01f ? (l + r) / 2 : l + (Points[i].X - o.X) / o.Width * (r - l);
+                float y = o.Height < 0.01f ? (t + b) / 2 : t + (Points[i].Y - o.Y) / o.Height * (b - t);
+                Points[i] = new PointF(x, y);
+            }
+        }
+        protected override GraphicsPath HitPath()
+        {
+            if (Points.Count == 0) return null;
+            var p = new GraphicsPath();
+            if (Points.Count == 1) p.AddLine(Points[0].X, Points[0].Y, Points[0].X + 0.1f, Points[0].Y);
+            else p.AddLines(Points.ToArray());
+            return p;
+        }
 
         public override RectangleF Extent(Graphics g)
         {
             if (Points.Count == 0) return RectangleF.Empty;
-            float l = Points[0].X, t = Points[0].Y, r = l, b = t;
-            foreach (var p in Points) { l = Math.Min(l, p.X); t = Math.Min(t, p.Y); r = Math.Max(r, p.X); b = Math.Max(b, p.Y); }
-            return Grow(RectangleF.FromLTRB(l, t, r, b), Width / 2 + 3);
+            return Grow(RotatedExtent(Box), Width / 2 + 3);
         }
 
         public override void Draw(Graphics g)
         {
             if (Points.Count == 0) return;
+            if (Angle != 0)
+            {
+                var st = Turn(g);
+                DrawStroke(g);
+                g.Restore(st);
+            }
+            else DrawStroke(g);
+        }
+
+        void DrawStroke(Graphics g)
+        {
             if (Points.Count == 1)
             {
                 using (var b = new SolidBrush(Color))
@@ -245,6 +369,18 @@ namespace Copixy
             return new Point(b.Width / 2, 0);
         }
 
+        public override RectangleF Box { get { return Rect; } }
+        public override void Offset(float dx, float dy) { Pos = new Point(Pos.X + (int)dx, Pos.Y + (int)dy); }
+
+        /// <summary>Another size with the pointer tip where it was.</summary>
+        public void Resize(int size)
+        {
+            var a = HotSpot;
+            SizeIdx = size;
+            var b = HotSpot;
+            Pos = new Point(Pos.X + a.X - b.X, Pos.Y + a.Y - b.Y);
+        }
+
         public override RectangleF Extent(Graphics g) { return Rect; }
 
         public override void Draw(Graphics g)
@@ -268,11 +404,38 @@ namespace Copixy
 
         public bool IsEmpty { get { return R.Width < 1 && R.Height < 1; } }
 
-        public override RectangleF Extent(Graphics g) { return Grow(R, Width / 2 + 3); }
+        public override RectangleF Box { get { return R; } }
+        public override void Offset(float dx, float dy) { R.Offset(dx, dy); }
+        public override void SetBox(float l, float t, float r, float b)
+        {
+            R = new RectangleF(Math.Min(l, r), Math.Min(t, b), Math.Max(1, Math.Abs(r - l)), Math.Max(1, Math.Abs(b - t)));
+        }
+        protected override bool HitInside { get { return Filled; } }
+        protected override GraphicsPath HitPath()
+        {
+            var p = new GraphicsPath();
+            var r = new RectangleF(R.X, R.Y, Math.Max(1, R.Width), Math.Max(1, R.Height));
+            if (Ellipse) p.AddEllipse(r); else p.AddRectangle(r);
+            return p;
+        }
+
+        public override RectangleF Extent(Graphics g) { return RotatedExtent(Grow(R, Width / 2 + 3)); }
 
         public override void Draw(Graphics g)
         {
             if (IsEmpty) return;
+            if (Angle != 0)
+            {
+                var st = Turn(g);
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                DrawBox(g);
+                g.Restore(st);
+            }
+            else DrawBox(g);
+        }
+
+        void DrawBox(Graphics g)
+        {
             if (Filled)
             {
                 using (var b = new SolidBrush(Color))
@@ -324,6 +487,8 @@ namespace Copixy
         }
 
         public Font Font { get { return Res.GetFont(Family, Size, Weight); } }
+
+        public override void Offset(float dx, float dy) { Pos = new PointF(Pos.X + dx, Pos.Y + dy); }
 
         public override RectangleF Extent(Graphics g) { return Grow(Bounds(g), Size * 0.3f + 4); }
 

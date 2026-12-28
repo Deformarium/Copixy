@@ -11,7 +11,7 @@ using System.Windows.Forms;
 namespace Copixy
 {
     /// <summary>Full-screen capture window: frozen image of all monitors, selection frame, toolbar, drawing.</summary>
-    class CaptureForm : Form
+    partial class CaptureForm : Form
     {
         // ---- external dependencies ----
         readonly Settings S;
@@ -27,24 +27,25 @@ namespace Copixy
         bool hasSel;
         Rectangle lastOverlay;
 
-        enum DragMode { None, Create, Move, Resize, Draw, MoveStamp }
+        enum DragMode { None, Create, Move, Resize, Draw, MoveStamp, Handle }   // MoveStamp: any object; Handle: resize, rotate, anchor point
         DragMode drag = DragMode.None;
         int handle = -1;
         Point dragStart, lastMouse;
         Rectangle selStart;
 
         // ---- drawing ----
-        Tool tool = Tool.None;      // None = Move; starts with the tool used last (Settings.LastTool)
+        Tool tool = Tool.None;      // None = Move; the first one comes from Settings.StartTool
         readonly List<Shape> shapes = new List<Shape>();
-        readonly List<Shape> redo = new List<Shape>();
         Shape cur;
         TextShape editing;
         Bitmap canvas;                       // screenshot + all applied shapes (created on the first shape)
         Shape hoverObj, dragObj;
         PointF objStart;
         bool dragMoved;
+        bool clickOnly;                      // the press dropped the selection: a mere click draws nothing
         bool editingNew;
-        string editOrigText;
+        TextShape editOrig;                  // the text before editing, and the list it was in
+        Shape[] editBefore;
         Bitmap Canvas { get { return canvas ?? shot; } }
         bool caretOn = true;
         readonly Timer caretTimer = new Timer { Interval = 530 };
@@ -230,10 +231,11 @@ namespace Copixy
             scale = Native.ScaleAt(c);
             compact = S.UiSize == 1;
 
-            // start with the tool used last; a menu tool takes the slot next to the chevron, as when it is picked
-            if (DrawToolIndex(S.LastTool) >= 0)
+            // start with the tool used last (or the first one); a menu tool takes the slot next to the chevron, as when it is picked
+            var start = S.StartTool();
+            if (DrawToolIndex(start) >= 0)
             {
-                tool = lastDrawTool = S.LastTool;
+                tool = lastDrawTool = start;
                 if (!BarTools().Contains(tool)) slotTool = tool;
             }
         }
@@ -289,7 +291,7 @@ namespace Copixy
         /// <summary>Base icon size: 24 px at 100 % (on the 48 px grid a 2 px stroke becomes exactly 1 px).</summary>
         int IconPx { get { return Math.Max(16, Sc(24)); } }
 
-        bool ShowProp { get { return hasSel && (tool != Tool.None || propOpen); } }
+        bool ShowProp { get { return hasSel && (tool != Tool.None || propOpen || selObj != null); } }
 
         // =====================================================================
         //  Painting
@@ -322,10 +324,11 @@ namespace Copixy
                 // shapes (clipped to the frame)
                 g.SetClip(sel);
                 g.SmoothingMode = SmoothingMode.AntiAlias;
-                if (cur != null) DrawLive(g, cur);
+                if (cur != null) { if (cur.Obj) DrawLive(g, cur); else DrawLiveUnder(g, cur); }
                 if (editing != null) DrawEditing(g);
                 g.ResetClip();
                 DrawObjectHover(g);
+                DrawSelected(g);
 
                 DrawEraserCursor(g);
                 DrawFrame(g);
@@ -883,29 +886,12 @@ namespace Copixy
         {
             if (!Compositor.NeedsLayer(s)) { s.Draw(g); return; }
             Rectangle b = Rectangle.Intersect(Compositor.Bounds(s), sel);
-            if (b.Width <= 0 || b.Height <= 0) return;
-            using (var tile = new Bitmap(b.Width, b.Height, PixelFormat.Format32bppPArgb))
-            {
-                using (var tg = Graphics.FromImage(tile))
-                {
-                    tg.CompositingMode = CompositingMode.SourceCopy;
-                    tg.InterpolationMode = InterpolationMode.NearestNeighbor;
-                    tg.PixelOffsetMode = PixelOffsetMode.Half;
-                    tg.DrawImage(Display, new Rectangle(0, 0, b.Width, b.Height), b, GraphicsUnit.Pixel);
-                }
-                // asObject: the text being typed is an object too — without it Apply skips text and nothing is drawn
-                Compositor.Apply(tile, b.Location, s, shot, true);
-                var im = g.InterpolationMode; var po = g.PixelOffsetMode;
-                g.InterpolationMode = InterpolationMode.NearestNeighbor;
-                g.PixelOffsetMode = PixelOffsetMode.Half;
-                g.DrawImage(tile, b, new Rectangle(0, 0, b.Width, b.Height), GraphicsUnit.Pixel);
-                g.InterpolationMode = im; g.PixelOffsetMode = po;
-            }
+            if (b.Width > 0 && b.Height > 0) DrawTile(g, Display, b, new List<Shape> { s });
         }
 
-        // ---------- objects: cursors and text (movable, editable, deletable) ----------
+        // ---------- objects: cursors, text and Object Mode shapes (see ObjectEdit.cs) ----------
 
-        static bool IsObject(Shape x) { return x is StampShape || x is TextShape; }
+        static bool IsObject(Shape x) { return x.Obj || x is StampShape || x is TextShape; }
 
         /// <summary>Objects currently visible (after the last "Erase all"), except the text being edited.</summary>
         List<Shape> VisibleObjects()
@@ -917,17 +903,19 @@ namespace Copixy
             return l;
         }
 
+        /// <summary>Objects are dragged at once and show × on hover; with the shape tools a drag draws over them (a click still selects).</summary>
         bool ObjectsInteractive { get { return hasSel && (tool == Tool.None || IsStampTool || tool == Tool.Text); } }
 
         // Cursor and Hand both drop a cursor image; they differ only in the picture.
         bool IsStampTool { get { return tool == Tool.Cursor || tool == Tool.Hand; } }
-        int StampStyle { get { return tool == Tool.Hand ? 1 : 0; } }
+        int StampStyle { get { return PropTool == Tool.Hand ? 1 : 0; } }
 
         bool IsLive(Shape o) { return o != null && shapes.Contains(o); }
 
         Rectangle ObjRect(Shape o)
         {
             if (o is StampShape) return ((StampShape)o).Rect;
+            if (o.Obj) return Rectangle.Round(Shape.BoundsOf(Anchors(o) ?? new List<PointF>(FrameCorners(o))));
             var t = o as TextShape;
             if (t == null) return Rectangle.Empty;
             RectangleF b = t.Bounds(Compositor.Measure);
@@ -935,19 +923,26 @@ namespace Copixy
             return Rectangle.Round(b);
         }
 
+        // There is no separate selection tool: over an object every tool except the eraser works as one.
         Shape ObjectAt(Point p)
         {
-            if (!ObjectsInteractive || !sel.Contains(p)) return null;
+            if (!hasSel || !sel.Contains(p) || tool == Tool.Eraser || IgnoreObjects) return null;
             var l = VisibleObjects();
             for (int i = l.Count - 1; i >= 0; i--)
-                if (ObjRect(l[i]).Contains(p)) return l[i];
-            return null;
+                if (l[i].Obj ? l[i].Hit(p, HitTol) : ObjRect(l[i]).Contains(p)) return l[i];
+            return tool == Tool.None && selObj != null && InFrame(selObj, p) ? selObj : null;
         }
 
         Rectangle ObjCloseRect(Shape o)
         {
             int d = Math.Max(16, Sc(18));
             Rectangle r = ObjRect(o);
+            if (o.Obj)
+            {
+                // clear of the corner handle (or the anchor point), but on the screen
+                Rectangle c = ClientRectangle;
+                return new Rectangle(Math.Max(c.Left, Math.Min(r.Right + Sc(8), c.Right - d)), Math.Max(c.Top, r.Top - Sc(8) - d), d, d);
+            }
             return new Rectangle(r.Right - d / 3, r.Top - d * 2 / 3, d, d);
         }
 
@@ -959,6 +954,7 @@ namespace Copixy
         void DrawObjectHover(Graphics g)
         {
             var o = drag == DragMode.MoveStamp ? null : hoverObj;
+            if (o == selObj) return;   // it has its own frame and ×
             if (o == null || !ObjectsInteractive || !IsLive(o) || o == editing) return;
             g.SmoothingMode = SmoothingMode.AntiAlias;
             if (o is TextShape)
@@ -967,7 +963,12 @@ namespace Copixy
                 using (var p = new Pen(Color.FromArgb(200, 255, 255, 255), Math.Max(1f, scale)) { DashStyle = DashStyle.Dash })
                     g.DrawRectangle(p, r.X, r.Y, r.Width, r.Height);
             }
-            var c = ObjCloseRect(o);
+            DrawCloseButton(g, ObjCloseRect(o));
+        }
+
+        void DrawCloseButton(Graphics g, Rectangle c)
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
             using (var b = new SolidBrush(Color.FromArgb(240, 30, 30, 35))) g.FillEllipse(b, c);
             using (var p = new Pen(Color.FromArgb(220, 255, 255, 255), Math.Max(1f, scale))) g.DrawEllipse(p, c);
             int k = c.Width / 4;
@@ -992,11 +993,12 @@ namespace Copixy
             var st = new StampShape { SizeIdx = S.CursorSize, Style = StampStyle };
             var hs = st.HotSpot;
             st.Pos = new Point(p.X - hs.X, p.Y - hs.Y);
+            PushUndo();
             shapes.Add(st);
-            redo.Clear();
             MarkDirty();
             hoverObj = st;
             BeginObjDrag(st, p);
+            dragFresh = true;   // placing and moving it at once is one step
             Redraw(true);
         }
 
@@ -1006,24 +1008,31 @@ namespace Copixy
             dragObj = o;
             dragStart = p;
             dragMoved = false;
-            objStart = o is StampShape ? (PointF)((StampShape)o).Pos : ((TextShape)o).Pos;
+            dragOrig = o;
+            dragPushed = dragFresh = false;
+            objStart = o is StampShape ? (PointF)((StampShape)o).Pos : o is TextShape ? ((TextShape)o).Pos : PointF.Empty;
             tipShow = false; hover = null;
         }
 
         void MoveObjTo(Shape o, PointF pos)
         {
+            if (o == selObj) InvalidateObj(o);   // the frame may reach outside the area
             if (o is StampShape) ((StampShape)o).Pos = Point.Round(pos);
             else if (o is TextShape) ((TextShape)o).Pos = pos;
+            if (o == selObj) InvalidateObj(o);
             if (o != editing) MarkDirty();
             Invalidate(Rectangle.Inflate(sel, 4, 4));
         }
 
         void DeleteObject(Shape o)
         {
+            if (!IsLive(o)) return;
             Invalidate(ObjArea(o));
+            InvalidateObj(o);
+            PushUndo();
             shapes.Remove(o);
-            redo.Remove(o);
             hoverObj = null;
+            if (o == selObj) selObj = null;
             MarkDirty();
             Redraw(true);
         }
@@ -1049,6 +1058,9 @@ namespace Copixy
                     using (var g = Graphics.FromImage(composed))
                     {
                         g.CompositingMode = CompositingMode.SourceCopy;
+                        // while an object is being dragged only the frame is refreshed (fast on big screens);
+                        // the rest follows when the button is released
+                        if (drag == DragMode.Handle || drag == DragMode.MoveStamp) g.SetClip(sel);
                         g.DrawImageUnscaled(Canvas, 0, 0);
                     }
                     foreach (var o in objs) Compositor.Apply(composed, Point.Empty, o, shot, true);
@@ -1071,10 +1083,13 @@ namespace Copixy
 
         void AddShape(Shape s)
         {
+            PushUndo();
             shapes.Add(s);
-            redo.Clear();
-            EnsureCanvas();
-            Compositor.Apply(canvas, Point.Empty, s, shot);
+            if (!IsObject(s))
+            {
+                EnsureCanvas();
+                Compositor.Apply(canvas, Point.Empty, s, shot);
+            }
             MarkDirty();
         }
 
@@ -1112,7 +1127,7 @@ namespace Copixy
 
         bool ShowEraserCursor
         {
-            get { return tool == Tool.Eraser && hasSel && sel.Contains(lastMouse) && !OnToolbar(lastMouse) && (drag == DragMode.None || drag == DragMode.Draw); }
+            get { return tool == Tool.Eraser && hasSel && sel.Contains(lastMouse) && !OnToolbar(lastMouse) && (drag == DragMode.Draw || (drag == DragMode.None && !OverObject(lastMouse))); }
         }
 
         void DrawEraserCursor(Graphics g)
@@ -1439,15 +1454,16 @@ namespace Copixy
             if (id == "zoom") return zoomSticky;
             if (id == "dashed") return S.Dashed && !FilledNow;
             if (id == "filled") return S.Filled;
+            if (id == "objmode") return S.IsObjectMode(tool);
             return false;
         }
 
         /// <summary>Filled mode applies to rectangles and ellipses; it disables dashes and thickness.</summary>
-        bool FilledNow { get { return S.Filled && (tool == Tool.Rect || tool == Tool.Ellipse); } }
+        bool FilledNow { get { return S.Filled && (PropTool == Tool.Rect || PropTool == Tool.Ellipse); } }
 
         bool IsEnabled(string id)
         {
-            if (id == "undo") return shapes.Count > 0 || (editing != null && editing.Text.Length > 0);
+            if (id == "undo") return undo.Count > 0 || (editing != null && editing.Text.Length > 0);
             if (id == "redo") return redo.Count > 0;
             if (id == "dashed" || id == "thI" || id == "th") return !FilledNow;
             if (id == "th-") return !FilledNow && S.Thickness > 1;
@@ -1825,7 +1841,6 @@ namespace Copixy
             AddItem(0, Kind.Times, "x", 16);
             AddItem(0, Kind.Field, "h", 60, tip: "Height, px — type a number and press Enter");
             AddItem(0, Kind.Chevron, "presets", Z(20, 16), tip: "Screenshot area sizes");
-            AddItem(0, Kind.Icon, "t:None", Z(32, 28), "move", "Move area (M)");
             // Settings → Tools: the visible tools in the user's order, the rest under the tools button + chevron
             bool firstTool = true;
             foreach (var t in BarTools())
@@ -1840,6 +1855,7 @@ namespace Copixy
                 AddItem(0, Kind.Chevron, "toolsChev", Z(20, 16), tip: "More drawing tools", gap: firstTool ? 4 : 0);
             }
             AddItem(0, Kind.Sep, "", 1);
+            AddItem(0, Kind.Icon, "t:None", Z(32, 28), "move", "Move area (M)", toggle: true);
             AddItem(0, Kind.Icon, "t:Eraser", Z(32, 28), "eraser", "Eraser (E)", toggle: true);
             AddItem(0, Kind.Icon, "zoom", Z(32, 28), "zoom", "Magnifier (or hold Z)\nRight-click to exit", toggle: true);
             AddItem(0, Kind.Icon, "undo", Z(32, 28), "undo", "Undo (Ctrl+Z)");
@@ -1847,13 +1863,13 @@ namespace Copixy
             AddItem(0, Kind.Sep, "", 1);
             AddItem(0, Kind.Icon, "settings", Z(32, 28), "settings", "Settings");
             AddItem(0, Kind.Icon, "close", Z(32, 28), "close", "Close (Esc)");
-            AddItem(0, Kind.Icon, "save", Z(32, 28), "save", "Save (Ctrl+S)\nShift+click — save without dialog");
-            AddItem(0, Kind.Icon, "copy", Z(32, 28), "copy", "Copy to clipboard (Ctrl+C)");
-            items.Find(q => q.Id == "t:None").Toggle = true;
+            AddItem(0, Kind.Icon, "save", Z(32, 28), "save", "Save (Ctrl+S)\nCtrl+click — without dialog\nShift+click — with a delay\nCtrl+Shift+click — with a delay, without dialog");
+            AddItem(0, Kind.Icon, "copy", Z(32, 28), "copy", "Copy to clipboard (Ctrl+C)\nShift+click — with a delay");
 
             // --- options bar ---
             if (!ShowProp) return;
-            if (IsStampTool)
+            Tool pt = PropTool;   // a selected object shows its own options
+            if (pt == Tool.Cursor || pt == Tool.Hand)
             {
                 AddItem(1, Kind.CursorSize, "cs0", Z(32, 28), tip: "Small — 24 px", gap: 0);
                 AddItem(1, Kind.CursorSize, "cs1", Z(32, 28), tip: "Medium — 40 px", gap: 0);
@@ -1880,13 +1896,15 @@ namespace Copixy
             }
             else
             {
-                bool rf = tool == Tool.Rect || tool == Tool.Ellipse;
-                if (tool == Tool.Line || tool == Tool.Polyline)
+                bool rf = pt == Tool.Rect || pt == Tool.Ellipse;
+                if (pt == Tool.Line || pt == Tool.Polyline)
                     AddItem(1, Kind.Icon, "arrow", Z(32, 28), "arrowhead", "Arrowhead on/off (A)", toggle: true);
                 if (rf)
-                    AddItem(1, Kind.Icon, "filled", Z(32, 28), tool == Tool.Rect ? "rect-filled" : "ellipse-filled", "Filled shape on/off (F)", toggle: true);
-                if (tool == Tool.Line || tool == Tool.Polyline || rf)
+                    AddItem(1, Kind.Icon, "filled", Z(32, 28), pt == Tool.Rect ? "rect-filled" : "ellipse-filled", "Filled shape on/off (F)", toggle: true);
+                if (pt == Tool.Line || pt == Tool.Polyline || rf)
                     AddItem(1, Kind.Icon, "dashed", Z(32, 28), "line-dashed", "Dashed on/off (D)", toggle: true);
+                if (IsShapeTool(tool))
+                    AddItem(1, Kind.Icon, "objmode", Z(32, 28), "object-mode", "Object Mode on/off (B)\nMove, resize and edit what you have drawn", toggle: true);
                 AddStepper("th", "thickness", Z(40, 37), "Thinner (mouse wheel)", "Thicker (mouse wheel)");
             }
             AddStepper("op", "opacity", Z(36, 34), "Less opaque (keys 1…0)", "More opaque (keys 1…0)");
@@ -2102,7 +2120,13 @@ namespace Copixy
             else if (spaceHeld || drag == DragMode.Move) c = Cursors.SizeAll;
             else if (ObjectsInteractive && IsLive(hoverObj) && hoverObj != editing && ObjCloseRect(hoverObj).Contains(p)) c = Cursors.Hand;
             else if (editing != null && ObjRect(editing).Contains(p)) c = Cursors.SizeAll;
-            else if (ObjectsInteractive && ObjectAt(p) != null) c = Cursors.SizeAll;
+            else if (HandleAt(p) >= 0) c = CursorOfHandle(HandleAt(p));
+            else if (tool == Tool.Eraser && drag == DragMode.None && sel.Contains(p) && OverObject(p)) c = Cursors.No;   // objects are not erased
+            else if (!(cur is PolylineShape) && ObjectAt(p) != null)
+            {
+                // hand: a click selects it (whatever the tool); arrows: it can be dragged
+                c = ObjectAt(p) != selObj && tool != Tool.None ? Cursors.Hand : Cursors.SizeAll;
+            }
             else
             {
                 int h = HitHandle(p);
@@ -2129,6 +2153,7 @@ namespace Copixy
                 if (editing != null) { CommitText(); Redraw(true); return; }
                 if (!hasSel) { Close(); return; }
                 if (tool != Tool.None) { SetTool(Tool.None, false); return; }   // a step towards closing, not a choice of Move
+                if (selObj != null) { SelectObj(null); return; }
                 Close();
                 return;
             }
@@ -2198,13 +2223,34 @@ namespace Copixy
                 }
             }
 
-            if (ObjectsInteractive)
+            pickObj = null;
+            if (!(cur is PolylineShape))
             {
-                if (IsLive(hoverObj) && ObjCloseRect(hoverObj).Contains(p)) { DeleteObject(hoverObj); return; }
-                var hit = ObjectAt(p);
-                if (hit != null) { BeginObjDrag(hit, p); return; }
+                if (PressHandle(p)) return;
+                if (tool == Tool.Eraser && sel.Contains(p) && OverObject(p)) return;
+                if (ObjectsInteractive && !IgnoreObjects && IsLive(hoverObj) && ObjCloseRect(hoverObj).Contains(p)) { DeleteObject(hoverObj); return; }
+                var o = ObjectAt(p);
+                if (o is TextShape && IsShapeTool(tool))
+                {
+                    if (tool == Tool.Polyline) { SelectObj(null); StartEditExisting((TextShape)o); return; }
+                    pickObj = o;
+                }
+                else if (o != null && !(o is TextShape))
+                {
+                    if (!IsShapeTool(tool)) SelectObj(o);
+                    if (o == selObj) { BeginObjDrag(o, p); InvalidateObj(o); return; }
+                    if (tool == Tool.Polyline) { SelectObj(o); return; }   // this tool works with clicks: the first one selects
+                    pickObj = o;
+                }
             }
 
+            if (ObjectsInteractive)
+            {
+                var hit = ObjectAt(p);
+                if (hit != null) { SelectObj(null); BeginObjDrag(hit, p); return; }
+            }
+
+            bool deselected = selObj != null && !IgnoreObjects;
             tipShow = false; hover = null;
             dragStart = p;
             selStart = sel;
@@ -2218,17 +2264,19 @@ namespace Copixy
                 return;
             }
 
-            if (tool == Tool.Polyline && (cur is PolylineShape || sel.Contains(p))) { PolylineClick(p); return; }
+            if (tool == Tool.Polyline && (cur is PolylineShape || sel.Contains(p))) { SelectObj(null); PolylineClick(p); return; }
 
             int h = HitHandle(p);
-            if (h >= 0) { drag = DragMode.Resize; handle = h; Redraw(true); return; }
+            if (h >= 0) { pickObj = null; drag = DragMode.Resize; handle = h; Redraw(true); return; }
 
+            SelectObj(null);
             if (sel.Contains(p))
             {
                 if (tool == Tool.None) { drag = DragMode.Move; return; }
                 if (tool == Tool.Text) { StartText(p); Redraw(true); return; }
-                if (IsStampTool) { PlaceStamp(p); return; }
+                if (IsStampTool) { if (!deselected) PlaceStamp(p); return; }   // a click beside the selected cursor only deselects it
                 StartShape(p);
+                clickOnly = deselected;
                 return;
             }
 
@@ -2284,7 +2332,10 @@ namespace Copixy
             if (ObjectsInteractive && !OnToolbar(p))
             {
                 if (!(IsLive(hoverObj) && ObjCloseRect(hoverObj).Contains(p)))
-                    SetHoverObj(ObjectAt(p));
+                {
+                    var o = ObjectAt(p);
+                    SetHoverObj(o != null && o.Obj ? null : o);   // shapes show their handles when they are selected
+                }
             }
             else SetHoverObj(null);
 
@@ -2294,7 +2345,7 @@ namespace Copixy
                 hover = it;
                 tipShow = false;
                 tipTimer.Stop();
-                if (it != null && it.Tip != null) tipTimer.Start();
+                if (it != null && it.Tip != null && S.ShowTips) tipTimer.Start();
                 UpdateTipRect();
                 Redraw();
             }
@@ -2340,11 +2391,21 @@ namespace Copixy
             DragMode was = drag;
             DragTo(e.Location);
             drag = DragMode.None;
+            if (was == DragMode.Handle)
+            {
+                MarkDirty();
+                InvalidateObj(selObj);
+                Redraw(true);
+                UpdateCursor(e.Location);
+                return;
+            }
             if (was == DragMode.MoveStamp)
             {
+                MarkDirty();
                 var o = dragObj;
                 dragObj = null;
                 if (!dragMoved && o is TextShape && o != editing) StartEditExisting((TextShape)o);
+                InvalidateObj(selObj);
                 Redraw(true);
                 UpdateCursor(e.Location);
                 return;
@@ -2360,8 +2421,18 @@ namespace Copixy
             if (was == DragMode.Draw && cur != null)
             {
                 bool empty = (cur is LineShape && ((LineShape)cur).IsEmpty) || (cur is BoxShape && ((BoxShape)cur).IsEmpty);
-                if (!empty) AddShape(cur);
+                // a click (not a drag) on an object selects it; one beside the selected object only drops the selection
+                bool click = Math.Abs(e.X - dragStart.X) < 4 && Math.Abs(e.Y - dragStart.Y) < 4 && IsSmall(cur);
+                var pick = pickObj;
+                pickObj = null;
+                if (click && IsLive(pick))
+                {
+                    cur = null;
+                    if (pick is TextShape) StartEditExisting((TextShape)pick); else SelectObj(pick);
+                }
+                else if (!empty && !(click && clickOnly && cur.Obj)) AddShape(cur);
                 cur = null;
+                Invalidate(Rectangle.Inflate(sel, 2, 2));
             }
             Redraw(true);
             UpdateCursor(e.Location);
@@ -2386,10 +2457,11 @@ namespace Copixy
                 Invalidate(Rectangle.Inflate(popup.R, Sc(20), Sc(20)));
                 return;
             }
-            if (!hasSel || (tool == Tool.None && !propOpen)) return;
+            if (!hasSel || (tool == Tool.None && !propOpen && selObj == null)) return;
             int d = e.Delta > 0 ? 1 : -1;
             if (tool == Tool.Text) ChangeTextSize(d * TextStep);
             else if (tool == Tool.Eraser) ChangeEraser(d * 2);
+            else if (PropTool == Tool.Cursor || PropTool == Tool.Hand) SetCursorSize(S.CursorSize + d);
             else ChangeThickness(d);
         }
 
@@ -2449,8 +2521,17 @@ namespace Copixy
                     {
                         int dx = p.X - dragStart.X, dy = p.Y - dragStart.Y;
                         if (Math.Abs(dx) > 2 || Math.Abs(dy) > 2) dragMoved = true;
-                        if (dragMoved) MoveObjTo(dragObj, new PointF(objStart.X + dx, objStart.Y + dy));
+                        if (dragMoved && dragObj.Obj) DragCopy(n => n.Offset(dx, dy));
+                        else if (dragMoved)
+                        {
+                            if (!dragPushed && !dragFresh && dragObj != editing) { BeginEdit(dragObj); dragPushed = true; }
+                            MoveObjTo(dragObj, new PointF(objStart.X + dx, objStart.Y + dy));
+                        }
                     }
+                    break;
+
+                case DragMode.Handle:
+                    DragHandle(p, shift, alt);
                     break;
 
                 case DragMode.Draw:
@@ -2526,6 +2607,7 @@ namespace Copixy
                     cur = ps;
                     break;
             }
+            if (cur != null && IsShapeTool(tool)) cur.Obj = S.IsObjectMode(tool);
             if (cur != null && !(cur is EraserShape)) { cur.Opacity = S.Opacity / 100f; cur.Mode = S.Blend; }
             Invalidate(sel);
         }
@@ -2557,6 +2639,13 @@ namespace Copixy
             }
         }
 
+        /// <summary>Everything drawn so far fits into a few pixels (a click with a shaking hand).</summary>
+        static bool IsSmall(Shape s)
+        {
+            var b = s.Box;
+            return b.Width < 4 && b.Height < 4;
+        }
+
         // ---------- polyline ----------
 
         /// <summary>Left click: start the polyline or fix the current vertex and begin the next segment.</summary>
@@ -2565,7 +2654,7 @@ namespace Copixy
             var pl = cur as PolylineShape;
             if (pl == null)
             {
-                pl = new PolylineShape { Dashed = S.Dashed, Arrow = S.LineArrow, Color = S.DrawColor, Width = S.Thickness, Opacity = S.Opacity / 100f, Mode = S.Blend };
+                pl = new PolylineShape { Dashed = S.Dashed, Arrow = S.LineArrow, Color = S.DrawColor, Width = S.Thickness, Opacity = S.Opacity / 100f, Mode = S.Blend, Obj = S.IsObjectMode(Tool.Polyline) };
                 pl.Points.Add(p);
                 pl.Points.Add(p);
                 cur = pl;
@@ -2620,7 +2709,6 @@ namespace Copixy
                 t.Pos = new PointF(p.X, p.Y - t.LineHeight(g) / 2);
             editing = t;
             editingNew = true;
-            editOrigText = "";
             caretOn = true;
             caretTimer.Start();
         }
@@ -2628,9 +2716,12 @@ namespace Copixy
         /// <summary>Opens an existing text object for editing.</summary>
         void StartEditExisting(TextShape t)
         {
+            // work on a copy: the original belongs to the undo history
+            editBefore = shapes.ToArray();
+            editOrig = t;
+            t = (TextShape)Swap(t, t.Clone());
             editing = t;
             editingNew = false;
-            editOrigText = t.Text;
             t.CaretAt = -1;   // caret at the end
             // the toolbar shows this text's properties
             S.DrawColor = t.Color;
@@ -2639,7 +2730,8 @@ namespace Copixy
             if (!string.IsNullOrEmpty(t.Family)) S.FontFamily = t.Family;
             S.Opacity = (int)Math.Round(t.Opacity * 100);
             S.Blend = t.Mode;
-            tool = Tool.Text;
+            ShowTool(Tool.Text);
+            S.LastTool = tool;
             propOpen = false;
             hoverObj = null;
             caretOn = true;
@@ -2648,16 +2740,36 @@ namespace Copixy
             Redraw(true);
         }
 
+        static bool SameText(TextShape a, TextShape b)
+        {
+            return a.Text == b.Text && a.Pos == b.Pos && a.Color == b.Color && a.Family == b.Family && a.Size == b.Size
+                && a.Weight == b.Weight && a.Opacity == b.Opacity && a.Mode == b.Mode;
+        }
+
+        /// <summary>Editing changed nothing or was cancelled: the original text comes back.</summary>
+        void RestoreText()
+        {
+            shapes.Clear();
+            shapes.AddRange(editBefore);
+        }
+
         void CommitText()
         {
             if (editing == null) return;
             bool empty = editing.Text.Trim().Length == 0;
             if (editingNew)
             {
-                if (!empty) { shapes.Add(editing); redo.Clear(); }
+                if (!empty) { PushUndo(); shapes.Add(editing); }
             }
-            else if (empty) shapes.Remove(editing);
+            else if (SameText(editing, editOrig)) RestoreText();
+            else
+            {
+                undo.Add(editBefore);
+                redo.Clear();
+                if (empty) shapes.Remove(editing);
+            }
             editing = null;
+            editOrig = null; editBefore = null;
             caretTimer.Stop();
             MarkDirty();
         }
@@ -2665,8 +2777,9 @@ namespace Copixy
         void CancelText()
         {
             if (editing == null) return;
-            if (!editingNew) { editing.Text = editOrigText; editing.CaretAt = -1; }
+            if (!editingNew) RestoreText();
             editing = null;
+            editOrig = null; editBefore = null;
             caretTimer.Stop();
             MarkDirty();
             Redraw(true);
@@ -2689,6 +2802,7 @@ namespace Copixy
             base.OnKeyDown(e);
             if ((e.KeyCode == Keys.ShiftKey || e.KeyCode == Keys.Menu) && drag != DragMode.None) DragTo(lastMouse);
             if (e.KeyCode == Keys.Menu) e.Handled = true;
+            CtrlChanged(e.KeyCode);
             if (e.KeyCode == Keys.Z && !e.Control && editing == null && focusField == null) SetZoom(true);
             if (e.KeyCode == Keys.Space && editing == null && focusField == null && !spaceHeld)
             {
@@ -2699,9 +2813,16 @@ namespace Copixy
             }
         }
 
+        /// <summary>Ctrl turns selecting objects off and on: the cursor shows it at once.</summary>
+        void CtrlChanged(Keys k)
+        {
+            if (k == Keys.ControlKey && hasSel && drag == DragMode.None && popup == null) UpdateCursor(lastMouse);
+        }
+
         protected override void OnKeyUp(KeyEventArgs e)
         {
             base.OnKeyUp(e);
+            CtrlChanged(e.KeyCode);
             if (e.KeyCode == Keys.Z) SetZoom(false);
             if (e.KeyCode == Keys.Space && spaceHeld)
             {
@@ -2815,19 +2936,25 @@ namespace Copixy
                 if (popup != null) { ClosePopup(); return true; }
                 if (zoomSticky) { SetZoomSticky(false); return true; }
                 if (drag != DragMode.None) { CancelDrag(); return true; }
+                if (selObj != null) { SelectObj(null); return true; }
                 Close(); return true;
             }
             if (S.Precision && !ZoomActive && PrecLabelVisible && !ctrl && !alt && k == Keys.X && editing == null && focusField == null) { CopyPrecisionColor(); return true; }
             if (drag != DragMode.None) return base.ProcessCmdKey(ref msg, keyData);
 
             if (ctrl && k == Keys.C) { Copy(); return true; }
+            if (shift && !ctrl && !alt && k == Keys.C && hasSel) { DelayedArea(CopyAfterDelay); return true; }   // plain C = Cursor tool
             if (!ctrl && !alt && k == Keys.Delete && hasSel)
             {
-                if (IsLive(hoverObj) && ObjectsInteractive) DeleteObject(hoverObj);
+                var under = ObjectAt(lastMouse);
+                if (IsLive(selObj)) DeleteObject(selObj);
+                else if (under != null) DeleteObject(under);   // pointed at, not selected
+                else if (IsLive(hoverObj) && ObjectsInteractive) DeleteObject(hoverObj);
                 else EraseAll();
                 return true;
             }
-            if (ctrl && k == Keys.S) { Save(shift); return true; }
+            if (!alt && k == Keys.S && ctrl != shift) { SaveKeys(shift, false); return true; }   // Ctrl+S now, Shift+S after the countdown
+            if (!alt && k == Keys.S && ctrl) { SaveKeys(true, true); return true; }               // Ctrl+Shift+S: countdown, no dialog
             if (ctrl && !shift && k == Keys.Z) { Undo(); return true; }
             if (ctrl && (k == Keys.Y || (shift && k == Keys.Z))) { Redo(); return true; }
             if (!ctrl && !alt && k == Keys.Enter && hasSel) { Copy(); return true; }
@@ -2840,12 +2967,12 @@ namespace Copixy
                     case Keys.L: t = Tool.Line; break;
                     case Keys.N: t = Tool.Polyline; break;
                     case Keys.F:
-                        if (tool != Tool.Rect && tool != Tool.Ellipse) { S.Filled = true; SetTool(Tool.Rect); }
-                        else { S.Filled = !S.Filled; Redraw(true); }
+                        if (PropTool != Tool.Rect && PropTool != Tool.Ellipse) { S.Filled = true; SetTool(Tool.Rect); }
+                        else { S.Filled = !S.Filled; ApplyOption("filled"); Redraw(true); }
                         return true;
                     case Keys.D:
-                        if (tool != Tool.Line && tool != Tool.Polyline && tool != Tool.Rect && tool != Tool.Ellipse) { S.Dashed = true; SetTool(Tool.Line); }
-                        else { S.Dashed = !S.Dashed; Redraw(true); }
+                        if (PropTool != Tool.Line && PropTool != Tool.Polyline && PropTool != Tool.Rect && PropTool != Tool.Ellipse) { S.Dashed = true; SetTool(Tool.Line); }
+                        else { S.Dashed = !S.Dashed; ApplyOption("dashed"); Redraw(true); }
                         return true;
                     case Keys.P: t = Tool.Pencil; break;
                     case Keys.R: t = Tool.Rect; break;
@@ -2856,15 +2983,17 @@ namespace Copixy
                     case Keys.H: t = Tool.Hand; break;
                     case Keys.M: case Keys.V: SetTool(Tool.None); return true;
                     case Keys.A:
-                        if (tool != Tool.Line && tool != Tool.Polyline) { S.LineArrow = true; SetTool(Tool.Line); }
-                        else { S.LineArrow = !S.LineArrow; Redraw(true); }
+                        if (PropTool != Tool.Line && PropTool != Tool.Polyline) { S.LineArrow = true; SetTool(Tool.Line); }
+                        else { S.LineArrow = !S.LineArrow; ApplyOption("arrow"); Redraw(true); }
+                        return true;
+                    case Keys.B: ToggleObjectMode();
                         return true;
                     default: isTool = false; break;
                 }
                 if (isTool) { SetTool(tool == t ? Tool.None : t); return true; }
             }
 
-            if (hasSel && !ctrl && !alt && tool != Tool.None && tool != Tool.Eraser && ((k >= Keys.D0 && k <= Keys.D9) || (k >= Keys.NumPad0 && k <= Keys.NumPad9)))
+            if (hasSel && !ctrl && !alt && (tool != Tool.None || selObj != null) && tool != Tool.Eraser && ((k >= Keys.D0 && k <= Keys.D9) || (k >= Keys.NumPad0 && k <= Keys.NumPad9)))
             {
                 int dgt = k >= Keys.NumPad0 ? k - Keys.NumPad0 : k - Keys.D0;
                 SetOpacity(dgt == 0 ? 100 : dgt * 10);
@@ -2876,6 +3005,11 @@ namespace Copixy
                 int step = shift ? Math.Max(1, S.Nudge) : 1;   // Shift: the nudge amount (Settings → Nudge)
                 int dx = k == Keys.Left ? -step : k == Keys.Right ? step : 0;
                 int dy = k == Keys.Up ? -step : k == Keys.Down ? step : 0;
+                if (!ctrl && selObj != null)
+                {
+                    EditSelected("move", o => o.Offset(dx, dy));   // the selected object moves instead of the frame
+                    return true;
+                }
                 Rectangle c = ClientRectangle;
                 if (ctrl)
                 {
@@ -2979,9 +3113,14 @@ namespace Copixy
         void CancelDrag()
         {
             if (drag == DragMode.Draw) cur = null;
+            else if (drag == DragMode.Handle || (drag == DragMode.MoveStamp && dragPushed))
+            {
+                if (dragPushed) Restore(Pop(undo));   // back to the state before the drag
+                dragObj = null;
+            }
             else if (drag == DragMode.MoveStamp)
             {
-                if (dragObj != null) MoveObjTo(dragObj, objStart);
+                if (dragObj != null && !dragObj.Obj) MoveObjTo(dragObj, objStart);
                 dragObj = null;
             }
             else if (drag == DragMode.Create)
@@ -2991,6 +3130,7 @@ namespace Copixy
             }
             else sel = selStart;
             drag = DragMode.None;
+            MarkDirty();
             Redraw(true);
         }
 
@@ -3004,15 +3144,22 @@ namespace Copixy
             if (remember && t != Tool.Eraser) S.LastTool = t;
             CommitText();
             FinishPolyline();
+            SelectObj(null);
             if (zoomSticky) SetZoomSticky(false);   // picking a tool ends the magnifier (the precision cursor comes back)
-            if (DrawToolIndex(t) >= 0 && !BarTools().Contains(t))
-                slotTool = S.IsToolShown(t) ? Tool.None : t;   // a menu tool takes the slot next to the chevron; the replaced one gets it back
-            tool = t;
-            if (DrawToolIndex(t) >= 0) lastDrawTool = t;
+            ShowTool(t);
             popup = null;
             if (t != Tool.None) propOpen = false;
             Redraw(true);
             UpdateCursor(PointToClient(Cursor.Position));
+        }
+
+        /// <summary>Makes the tool current and its button visible on the toolbar.</summary>
+        void ShowTool(Tool t)
+        {
+            if (DrawToolIndex(t) >= 0 && !BarTools().Contains(t))
+                slotTool = S.IsToolShown(t) ? Tool.None : t;   // a menu tool takes the slot next to the chevron; the replaced one gets it back
+            tool = t;
+            if (DrawToolIndex(t) >= 0) lastDrawTool = t;
         }
 
         void ClickItem(Item it)
@@ -3044,12 +3191,15 @@ namespace Copixy
                 case "presets": OpenPopup("presets", it); return;
                 case "weight": OpenPopup("weight", it); return;
                 case "font": OpenPopup("font", it); return;
-                case "filled": S.Filled = !S.Filled; break;
+                case "objmode": ToggleObjectMode(); return;
+                case "filled": S.Filled = !S.Filled; ApplyOption("filled"); break;
                 case "zoom": SetZoomSticky(!zoomSticky); return;
                 case "undo": Undo(); return;
                 case "redo": Redo(); return;
-                case "copy": Copy(); return;
-                case "save": Save((ModifierKeys & Keys.Shift) != 0); return;
+                case "copy":
+                    if ((ModifierKeys & Keys.Shift) != 0) DelayedArea(CopyAfterDelay); else Copy();
+                    return;
+                case "save": SaveKeys((ModifierKeys & Keys.Shift) != 0, (ModifierKeys & Keys.Control) != 0); return;
                 case "close": Close(); return;
                 case "settings":
                     CommitText();
@@ -3066,10 +3216,10 @@ namespace Copixy
                         customColors = dlg.CustomColors;
                     }
                     break;
-                case "arrow": S.LineArrow = !S.LineArrow; break;
-                case "dashed": S.Dashed = !S.Dashed; break;
+                case "arrow": S.LineArrow = !S.LineArrow; ApplyOption("arrow"); break;
+                case "dashed": S.Dashed = !S.Dashed; ApplyOption("dashed"); break;
                 case "eraseall": EraseAll(); return;
-                case "cs0": case "cs1": case "cs2": S.CursorSize = id[2] - '0'; break;
+                case "cs0": case "cs1": case "cs2": SetCursorSize(id[2] - '0'); return;
                 case "op-": SetOpacity(S.Opacity - 10); return;
                 case "op+": SetOpacity(S.Opacity + 10); return;
                 case "blend": OpenPopup("blend", it); return;
@@ -3086,13 +3236,23 @@ namespace Copixy
         void SetColor(Color c)
         {
             S.DrawColor = Color.FromArgb(255, c);
+            ApplyOption("color");
             if (editing != null) { editing.Color = S.DrawColor; Invalidate(sel); }
+            Redraw(true);
+        }
+
+        /// <summary>S / M / L of the cursor and hand images: 0…2.</summary>
+        void SetCursorSize(int i)
+        {
+            S.CursorSize = Settings.Clamp(i, 0, 2);
+            ApplyOption("cursor");
             Redraw(true);
         }
 
         void ChangeThickness(int d)
         {
             S.Thickness = Settings.Clamp(S.Thickness + d, 1, 40);
+            ApplyOption("th");
             Redraw(true);
         }
 
@@ -3105,6 +3265,7 @@ namespace Copixy
         {
             CommitText();
             if (!HasVisibleDrawings) return;
+            SelectObj(null);
             AddShape(new EraseAllShape());
             Redraw(true);
             Invalidate(sel);
@@ -3113,6 +3274,7 @@ namespace Copixy
         void SetOpacity(int v)
         {
             S.Opacity = Settings.Clamp(v, 10, 100);
+            ApplyOption("op");
             if (editing != null) { editing.Opacity = S.Opacity / 100f; Invalidate(sel); }
             Redraw(true);
         }
@@ -3120,6 +3282,7 @@ namespace Copixy
         void SetBlend(BlendMode m)
         {
             S.Blend = m;
+            ApplyOption("blend");
             if (editing != null) { editing.Mode = m; Invalidate(sel); }
             Redraw(true);
         }
@@ -3350,33 +3513,6 @@ namespace Copixy
             Invalidate();
         }
 
-        void Undo()
-        {
-            if (editing != null) { CancelText(); return; }
-            if (shapes.Count == 0) return;
-            var last = shapes[shapes.Count - 1];
-            redo.Add(last);
-            shapes.RemoveAt(shapes.Count - 1);
-            if (last == hoverObj) hoverObj = null;
-            if (!IsObject(last)) RebuildCanvas(); else MarkDirty();
-            Redraw(true);
-            Invalidate(sel);
-        }
-
-        void Redo()
-        {
-            if (redo.Count == 0) return;
-            CommitText();
-            var rs = redo[redo.Count - 1];
-            redo.RemoveAt(redo.Count - 1);
-            shapes.Add(rs);
-            EnsureCanvas();
-            Compositor.Apply(canvas, Point.Empty, rs, shot);
-            MarkDirty();
-            Redraw(true);
-            Invalidate(sel);
-        }
-
         Bitmap RenderSelection()
         {
             var bmp = new Bitmap(sel.Width, sel.Height, PixelFormat.Format24bppRgb);
@@ -3402,6 +3538,7 @@ namespace Copixy
                     return;
                 }
             }
+            if (S.CaptureSound && !delayedShot) Sounds.Capture();
             Close();
         }
 
@@ -3410,9 +3547,7 @@ namespace Copixy
             if (!hasSel || sel.Width < 1 || sel.Height < 1) return;
             CommitText();
 
-            string folder = S.SaveFolder;
-            try { Directory.CreateDirectory(folder); }
-            catch { folder = Environment.GetFolderPath(Environment.SpecialFolder.MyPictures); }
+            string folder = ImageSaver.Folder(S);
 
             string ext = S.Format == "jpg" ? "jpg" : "png";
             int num;
@@ -3444,18 +3579,7 @@ namespace Copixy
             try
             {
                 using (var bmp = RenderSelection())
-                {
-                    if (jpg)
-                    {
-                        var codec = ImageCodecInfo.GetImageEncoders().First(c => c.MimeType == "image/jpeg");
-                        using (var ep = new EncoderParameters(1))
-                        {
-                            ep.Param[0] = new EncoderParameter(System.Drawing.Imaging.Encoder.Quality, (long)S.JpgQuality);
-                            bmp.Save(path, codec, ep);
-                        }
-                    }
-                    else bmp.Save(path, ImageFormat.Png);
-                }
+                    ImageSaver.Write(bmp, path, jpg, S.JpgQuality);
             }
             catch (Exception ex)
             {
@@ -3465,8 +3589,112 @@ namespace Copixy
 
             if (S.AddNumber) S.Counter = num + 1;
             S.Save();
+            if (S.CaptureSound && !delayedShot) Sounds.Capture();
             if (onSaved != null) onSaved(path);
             Close();
+        }
+
+        // ---------------- delayed area capture (Shift+click Copy / Save, Shift+C, Shift+S) ----------------
+        // The capture window steps aside, a frame marks the area and the badge counts down (DelayedRun); meanwhile
+        // menus, tooltips or hover states can be opened there. At 0 the area is grabbed again from the live screen,
+        // the drawings stay on top of it, and it is copied / saved as usual. Cancelling brings the window back.
+
+        /// <summary>Save button and keys: Shift = after the countdown, Ctrl (click) = without the file dialog.</summary>
+        void SaveKeys(bool delayed, bool quick)
+        {
+            if (delayed) DelayedArea(() => SaveAfterDelay(quick)); else Save(quick);
+        }
+
+        bool delayedShot;   // copying / saving after the countdown: the shutter has already sounded at the grab
+
+        void DelayedArea(Action finish)
+        {
+            if (!hasSel || sel.Width < 1 || sel.Height < 1 || DelayedRun.Running) return;
+            CommitText();
+            popup = null;
+            zoomKey = zoomSticky = false;
+            if (cursorHidden) { Cursor.Show(); cursorHidden = false; }
+            var area = new Rectangle(vs.X + sel.X, vs.Y + sel.Y, sel.Width, sel.Height);
+            Hide();
+            DelayedRun.Start(S, area,
+                () =>
+                {
+                    using (var fresh = new Bitmap(area.Width, area.Height, PixelFormat.Format32bppPArgb))
+                    {
+                        using (var g = Graphics.FromImage(fresh)) Native.CopyScreen(g, area);
+                        ReplaceShot(fresh, sel.Location);
+                    }
+                    delayedShot = true;
+                    return true;
+                },
+                finish,
+                () =>
+                {
+                    if (IsDisposed) return;
+                    Show();
+                    Native.ForceForeground(Handle);
+                    Activate();
+                    Redraw(true);
+                    Invalidate();
+                });
+        }
+
+        /// <summary>Puts newly grabbed pixels into the screenshot and rebuilds what depends on it (drawings stay).</summary>
+        void ReplaceShot(Bitmap fresh, Point at)
+        {
+            using (var g = Graphics.FromImage(shot))
+            {
+                g.CompositingMode = CompositingMode.SourceCopy;
+                g.DrawImageUnscaled(fresh, at.X, at.Y);
+            }
+            using (var g = Graphics.FromImage(dim))
+            {
+                g.CompositingMode = CompositingMode.SourceCopy;
+                g.DrawImageUnscaled(fresh, at.X, at.Y);
+                g.CompositingMode = CompositingMode.SourceOver;
+                int alpha = Settings.Clamp(S.DimPercent, 0, 90) * 255 / 100;
+                if (alpha > 0)
+                    using (var b = new SolidBrush(Color.FromArgb(alpha, 0, 0, 0))) g.FillRectangle(b, at.X, at.Y, fresh.Width, fresh.Height);
+            }
+            if (EraserShape.Source != null) EraserShape.Source.Dispose();
+            EraserShape.Source = new TextureBrush(shot) { WrapMode = WrapMode.Clamp };
+            if (canvas != null) RebuildCanvas();
+            composedDirty = true;
+        }
+
+        /// <summary>Copy after the countdown; if the clipboard was busy the capture window comes back.</summary>
+        void CopyAfterDelay()
+        {
+            Copy();
+            if (IsDisposed) { FocusRelay.Run(); return; }   // copied: let the program in front notice the new picture
+            delayedShot = false;
+            Show();
+            Native.ForceForeground(Handle);
+            Activate();
+            Redraw(true);
+            Invalidate();
+        }
+
+        /// <summary>Save after the countdown: the file dialog needs a foreground window, so the capture window
+        /// comes back invisible under it; if the dialog is cancelled the window is shown again.</summary>
+        void SaveAfterDelay(bool quick)
+        {
+            bool dialog = S.AskSaveDialog && !quick;
+            if (dialog)
+            {
+                Opacity = 0;
+                Show();
+                Native.ForceForeground(Handle);
+            }
+            Save(quick);
+            if (IsDisposed) return;   // saved: the window has closed
+            delayedShot = false;
+            Opacity = 1;
+            if (!Visible) Show();
+            Native.ForceForeground(Handle);
+            Activate();
+            Redraw(true);
+            Invalidate();
         }
 
         static bool IsJpg(string p)

@@ -2,7 +2,7 @@
 
 A small, fast screenshot tool for Windows 10/11 with annotations, a precision magnifier and pixel-exact area selection.
 
-- Small: one `Copixy.exe` (~1.3 MB). Install it with the setup, or use the portable version — no installation at all.
+- Small: one `Copixy.exe` (under 2 MB). Install it with the setup, or use the portable version — no installation at all.
 - In 10 languages: English, Deutsch, Español, Français, Italiano, Polski, Português (Brasil), Русский, Türkçe, Українська — picked from Windows or in Settings.
 - Runs on .NET Framework 4.8, which is built into Windows 10/11.
 - Light and dark theme (or as in Windows), two toolbar sizes.
@@ -87,11 +87,33 @@ Run `Copixy.exe` — it goes to the system tray. Take a screenshot by:
 - clicking the tray icon;
 - launching the exe again (desktop shortcut, pinned taskbar icon).
 
+**The whole screen, without the capture window** — also in the tray menu:
+
+| | At once | After the countdown |
+|---|---|---|
+| To a file | Ctrl+PrtSc | Ctrl+Shift+PrtSc |
+| To the clipboard | — | Shift+PrtSc |
+
+Files go to the save folder with the usual name and format, without a dialog; click the notification to open the folder.
+The monitor with the cursor is captured; check *Capture all monitors* in Settings → Whole screen to get all of them as one picture with these hotkeys (which can be changed there too).
+
+**Delayed capture** — for menus, tooltips and hover states that disappear as soon as you press a key:
+- *a selected area*: select it as usual, then **Shift+click Copy or Save** (or press
+  **Shift+C** / **Shift+S**; Ctrl+Shift+S saves without the file dialog). The capture window steps aside,
+  a dashed frame marks the area and a small countdown (3 s by default) runs in a corner of the screen.
+  Open the menu or point at the button; at zero the area is captured again from the live screen, your drawings
+  stay on top, and it is copied or saved;
+- *the whole screen*: press **Shift+PrtSc** (to the clipboard) or **Ctrl+Shift+PrtSc** (to a file), or pick it in the tray menu.
+
+Press the hotkey again to capture right away; press Esc, or click the countdown or the tray icon, to cancel
+(the capture window comes back). The countdown and the frame never get into the screenshot. The delay (1–60 s), where the
+countdown is shown (a corner, the centre of the screen or next to the cursor) and its sound are in Settings → Delayed capture.
+
 > On Windows 11, PrtSc is often taken by the Snipping Tool. If Copixy shows a warning on startup, turn off
 > *Settings → Accessibility → Keyboard → Use the Print screen key to open screen capture*, or pick another hotkey.
 
 ## Selecting an area
-Capture starts with the tool you used last (Move the first time; the eraser is not remembered): select an area, then draw, copy or save it right away.
+Capture starts with the tool you used last (Move the first time; the eraser is not remembered), or always with the first drawing tool on the toolbar if *Remember last used tool* is off in Settings → Tools: select an area, then draw, copy or save it right away.
 - Drag to draw a frame with handles on the corners and sides.
 - Resize by any corner, handle or side; drag inside the frame to move it.
 - **Shift** — square. **Alt** — grow from the center. **Shift+Alt** — square from the center.
@@ -114,15 +136,16 @@ above the frame and/or to the left; if there's no room above or below, it goes i
 |---|---|
 | Move — back to moving the frame | M (or V) |
 | Move the frame with any tool | hold Space + drag |
-| Drawing tools: the ones checked in Settings → Tools are on the toolbar, in your order; the rest are in the chevron ▾ menu next to them; a tool picked from the menu (or by its key) takes the place of the last tool before the chevron, and the replaced tool moves into the menu. The eraser is always on the toolbar | — |
+| Drawing tools: the ones checked in Settings → Tools are on the toolbar, in your order; the rest are in the chevron ▾ menu next to them; a tool picked from the menu (or by its key) takes the place of the last tool before the chevron, and the replaced tool moves into the menu. Move and the eraser are always on the toolbar, side by side | — |
 | Line / Pencil / Rectangle / Ellipse / Text | L / P / R / O / T |
 | Polyline — click to add points, the last segment follows the mouse; right-click, Enter or double-click to finish | N |
 | Filled — solid rectangle or ellipse (dashes and thickness are off) | F |
 | Dashed — toggle for line, polyline, rectangle and ellipse | D |
 | Arrowhead — toggle for line and polyline | A |
-| Cursor — drop a cursor image (S 24 / M 40 / L 64 px); drag to move, × to delete | C |
-| Hand — drop a pointing-hand cursor (S / M / L); drag to move, × to delete | H |
-| Eraser — erases drawings, the screenshot underneath stays intact | E |
+| Cursor — drop a cursor image (S 24 / M 40 / L 64 px); drag to move, click to select and change the size (options bar or mouse wheel), × to delete | C |
+| Hand — drop a pointing-hand cursor (S / M / L); the same | H |
+| Object Mode — draw objects that can be moved, resized, rotated and edited (see below) | B |
+| Eraser — erases plain drawings; objects, text and the screenshot stay intact | E |
 | Erase all — remove all drawings at once (in eraser options) | Delete |
 | Magnifier | hold Z, or toolbar button |
 | Copy the color under the cursor (Precision cursor, before the area) | X |
@@ -136,15 +159,30 @@ above the frame and/or to the left; if there's no room above or below, it goes i
 | Text size 8–200 — step 1, with Shift 10 | mouse wheel, − / +, or click the number and type it |
 | Undo / Redo | Ctrl+Z / Ctrl+Y |
 | Copy to clipboard | Ctrl+C, Enter, double-click |
-| Save (PNG or JPG) | Ctrl+S; Shift+click or Ctrl+Shift+S — without the dialog |
+| Save (PNG or JPG) | Ctrl+S; Ctrl+click — without the dialog |
+| Copy after a countdown (for menus and tooltips) | Shift+C or Shift+click Copy |
+| Save after a countdown | Shift+S or Shift+click Save; Ctrl+Shift+S or Ctrl+Shift+click — without the dialog |
 | Settings | — |
 | Close | Esc, right-click |
 
 While drawing, **Shift** snaps lines to 45° and makes squares/circles; **Alt** draws shapes from the center.
 To move the frame again, press Move (M), click the active tool again, or right-click.
 
+**Object Mode** (the button on the options bar of every drawing tool, or **B**; on by default, each tool remembers its own state).
+What you draw stays an object above the plain drawings:
+- click it to select it (an unfilled shape by its line). This works with every tool except the eraser, and for text and cursors too:
+  over an object the cursor turns into a hand. With a drawing tool, dragging still draws a new shape;
+- hold **Ctrl** to ignore the objects, for example to type a caption on a filled rectangle or to start a polyline on a line;
+- line and polyline: drag the anchor points; rectangle, ellipse and pencil: a dashed frame with handles to resize and a round one
+  to rotate. **Shift** keeps the proportions, turns by 15° and snaps lines to 45°; **Alt** resizes from the center;
+- drag the object or use the arrow keys to move it; × or Delete removes it; Esc drops the selection;
+- while it is selected, the options bar changes its color, thickness, opacity, blend mode, dashes, arrowhead and fill;
+- the eraser doesn't touch objects (*Erase all* removes everything). Moves, changes and deletions can be undone.
+
+With Object Mode off the tool makes a plain drawing, as before: it can't be selected, and the eraser works on it.
+
 **Text:** click inside the frame and type; Enter — new line; Esc, Ctrl+Enter or a click elsewhere — done.
-Text stays an object: drag it (in Text, Cursor or Move mode), click it to edit (its font, size, weight, color, opacity and
+Text stays an object: drag it (in Text, Cursor or Move mode), click it with any tool to edit (its font, size, weight, color, opacity and
 blend mode can be changed then too), use × or Delete to remove it.
 
 ## Updates
@@ -161,11 +199,16 @@ Open from the tray menu (*Settings…*) or the gear button on the toolbar.
 - Theme: as in Windows, Light or Dark.
 - Language: as in Windows or any of the 10 languages.
 - Show coordinates.
+- Show toolbar tooltips.
+- Capture sound: a shutter when a screenshot is copied or saved (off by default).
 - Outside area dim: how much the screen outside the selection is darkened, 0–90 %.
 - Hotkey.
+- Whole screen: hotkeys to a file (Ctrl+PrtSc), to a file after the countdown (Ctrl+Shift+PrtSc) and to the clipboard after the countdown (Shift+PrtSc); Backspace in a field turns a hotkey off. Capture all monitors: applies to all three (off by default: only the monitor with the cursor).
+- Delayed capture: delay 1–60 s (3 by default), where the countdown is shown (a corner of the screen, the centre or next to the cursor), delayed capture sounds: a tick every second and a shutter when the screenshot is taken (on by default).
 - Save folder, default format (PNG/JPG), JPG quality.
 - File name: base name + number / date / time, next number, live example.
 - Tools: which drawing tools are always visible on the toolbar (the others go under the chevron) and their order — drag and drop to reorder. At least one tool stays visible.
+- Remember last used tool (on by default); off — every capture starts with the first drawing tool on the toolbar.
 - Magnifier: zoom (2–16×) and size (100–800 px).
 - Precision cursor on / off, with an optional pixel mesh.
 - Nudge amount: Shift + arrow keys move (Ctrl: resize) the frame by it; Shift + dragging a side resizes in steps of it.
@@ -200,7 +243,7 @@ The installer needs [Inno Setup 6](https://jrsoftware.org/isinfo.php) (`winget i
 The version is taken from `AssemblyFileVersion` in `src\Program.cs`. The [GitHub Actions workflow](.github/workflows/build.yml) runs the same script.
 
 Embedded resources: icons, logos and hand cursors from `resources\icons` (except `app_*` and `Copixy-Logo-220`), cursor images from `resources\cursors`,
-fonts from `resources\fonts`, translations from `resources\lang`, and the app icon `resources\app.ico`.
+fonts from `resources\fonts`, translations from `resources\lang`, sounds from `resources\sounds`, and the app icon `resources\app.ico`.
 
 Icons come in sets per button: `name_xSm.png` (16), `_Sm` (20), `_Md` (24), `_Lg` (32), `_xLg` (40), `_2xLg` (48).
 The base toolbar icon size is 24 px at 100 % scaling; for other display scales the closest pre-rendered size is used.

@@ -11,6 +11,10 @@
 = Güncellemeleri otomatik denetle (günde bir kez, GitHub üzerinden)
 @ Show coordinates
 = Koordinatları göster
+@ Show toolbar tooltips
+= Araç çubuğu ipuçlarını göster
+@ Capture sound
+= Yakalama sesi
 @ Hotkey
 = Kısayol
 @ press new keys
@@ -59,14 +63,16 @@
 = Sonraki no
 @ Example:
 = Örnek:
-@ Ask for a file name when saving (Shift+click Save skips the dialog)
-= Kaydederken dosya adını sor (Kaydet'e Shift+tıklama pencereyi atlar)
+@ Ask for a file name when saving (Ctrl+click Save skips the dialog)
+= Kaydederken dosya adını sor (Kaydet'e Ctrl+tıklama pencereyi atlar)
 @ Tools
 = Araçlar
 @ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
 = Araç çubuğunda her zaman görünecek araçları seçin; diğerleri okun altına gider. Sıralarını değiştirmek için araçları sürükleyin.
 @ Please select at least one tool
 = Lütfen en az bir araç seçin
+@ Remember last used tool
+= Son kullanılan aracı hatırla
 @ Font
 = Yazı tipi
 @ Magnifier
@@ -391,8 +397,8 @@
 = Ctrl+C, Enter veya çift tıklama
 @ Save without the dialog
 = Pencere olmadan kaydet
-@ Ctrl+Shift+S or Shift+click Save
-= Ctrl+Shift+S veya Kaydet'e Shift+tıklama
+@ Ctrl + click Save
+= Kaydet'e Ctrl + tıklama
 @ Undo
 = Geri al
 @ Redo
@@ -473,12 +479,56 @@
 = Yinele (Ctrl+Y)
 @ Settings
 = Ayarlar
-@ Save (Ctrl+S)\nShift+click — save without dialog
-= Kaydet (Ctrl+S)\nShift+tıklama — pencere olmadan kaydet
-@ Copy to clipboard (Ctrl+C)
-= Panoya kopyala (Ctrl+C)
+@ Save (Ctrl+S)\nCtrl+click — without dialog\nShift+click — with a delay\nCtrl+Shift+click — with a delay, without dialog
+= Kaydet (Ctrl+S)\nCtrl+tıklama — pencere olmadan\nShift+tıklama — gecikmeli\nCtrl+Shift+tıklama — gecikmeli, pencere olmadan
+@ Copy to clipboard (Ctrl+C)\nShift+click — with a delay
+= Panoya kopyala (Ctrl+C)\nShift+tıklama — gecikmeli
 @ Custom color…
 = Özel renk…
+@ Object Mode on/off (B)\nMove, resize and edit what you have drawn
+= Nesne modu açık/kapalı (B)\nÇizdiklerinizi taşıyın, boyutlandırın ve düzenleyin
+@ Object Mode on / off
+= Nesne modu açık / kapalı
+@ Objects
+= Nesneler
+@ Select an object
+= Nesne seç
+@ Click it with any tool except the eraser
+= Silgi dışında herhangi bir araçla tıklama
+@ Draw or type over an object
+= Nesnenin üzerine çiz veya yaz
+@ Hold Ctrl
+= Ctrl’yi basılı tutun
+@ Move the object
+= Nesneyi taşı
+@ Drag it, or arrow keys (Shift: nudge amount)
+= Sürükleyin veya ok tuşları (Shift: adım)
+@ Resize or rotate
+= Boyutlandır veya döndür
+@ Drag the handles of the frame
+= Çerçevenin tutamaçlarını sürükleyin
+@ Change a line or polyline
+= Çizgiyi veya çoklu çizgiyi değiştir
+@ Drag its anchor points
+= Bağlantı noktalarını sürükleyin
+@ Change the size of a cursor or hand
+= İmlecin veya elin boyutunu değiştir
+@ Click it and pick a size, or mouse wheel
+= Tıklayıp boyut seçin veya fare tekerleği
+@ Keep proportions / turn by 15° / snap to 45°
+= Oranları koru / 15° adımla döndür / 45°’ye hizala
+@ Shift while dragging
+= Sürüklerken Shift
+@ Resize from the center
+= Merkezden boyutlandır
+@ Alt while dragging
+= Sürüklerken Alt
+@ Delete the object
+= Nesneyi sil
+@ Deselect
+= Seçimi kaldır
+@ Esc, or click an empty place
+= Esc veya boş bir yere tıklama
 @ Arrowhead on/off (A)
 = Ok ucu açık/kapalı (A)
 @ Filled shape on/off (F)
@@ -521,3 +571,77 @@
 = Yarı kalın
 @ Font weight: Bold
 = Kalın
+
+# ---------- delayed capture ----------
+@ Delayed capture
+= Gecikmeli yakalama
+@ Delay
+= Gecikme
+@ seconds
+= sn
+@ Countdown
+= Geri sayım
+@ Delayed capture sounds
+= Gecikmeli yakalama sesleri
+@ Bottom right corner
+= Sağ alt köşe
+@ Bottom left corner
+= Sol alt köşe
+@ Top right corner
+= Sağ üst köşe
+@ Top left corner
+= Sol üst köşe
+@ Center of the screen
+= Ekranın ortası
+@ Next to the cursor
+= İmlecin yanında
+@ Hotkey (Shift + PrtSc by default)
+= Kısayol (varsayılan Shift + PrtSc)
+@ Capture right away during the countdown
+= Geri sayım sırasında hemen yakala
+@ Press the hotkey again
+= Kısayola tekrar basın
+@ Cancel the countdown
+= Geri sayımı iptal et
+@ Esc, click the countdown or the tray icon
+= Esc, geri sayıma veya tepsi simgesine tıklayın
+@ Screenshot copied to the clipboard
+= Ekran görüntüsü panoya kopyalandı
+@ Whole screen
+= Tüm ekran
+@ Capture all monitors (off: only the one with the cursor)
+= Tüm monitörleri yakala (kapalı: yalnızca imlecin bulunduğu)
+@ To a file
+= Dosyaya
+@ To a file, delayed
+= Dosyaya, gecikmeli
+@ Copy, delayed
+= Kopyala, gecikmeli
+@ Whole screen to a file
+= Tüm ekran dosyaya
+@ Whole screen to a file in {0} s
+= Tüm ekran {0} sn sonra dosyaya
+@ Whole screen to a file after the countdown
+= Geri sayımdan sonra tüm ekran dosyaya
+@ Hotkey (Ctrl + PrtSc by default)
+= Kısayol (varsayılan Ctrl + PrtSc)
+@ Hotkey (Ctrl + Shift + PrtSc by default)
+= Kısayol (varsayılan Ctrl + Shift + PrtSc)
+@ The hotkeys must be different.
+= Kısayollar farklı olmalıdır.
+@ Whole screen to the clipboard after the countdown
+= Geri sayımdan sonra tüm ekran panoya
+@ Whole screen to the clipboard in {0} s
+= {0} sn sonra tüm ekran panoya
+@ Copy the area after the countdown
+= Alanı geri sayımdan sonra kopyala
+@ Shift+C or Shift + click Copy
+= Shift+C veya Kopyala'ya Shift + tıklama
+@ Save the area after the countdown
+= Alanı geri sayımdan sonra kaydet
+@ Shift+S or Shift + click Save
+= Shift+S veya Kaydet'e Shift + tıklama
+@ The same without the dialog
+= Aynısı, pencere olmadan
+@ Ctrl+Shift+S or Ctrl + Shift + click Save
+= Ctrl+Shift+S veya Kaydet'e Ctrl + Shift + tıklama

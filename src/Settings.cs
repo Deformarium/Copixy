@@ -26,6 +26,21 @@ namespace Copixy
         public Keys HotKey = Keys.PrintScreen;   // key
         public Keys HotMods = Keys.None;         // Control | Shift | Alt (Win is stored separately)
         public bool HotWin = false;
+        // the whole screen without the capture window: to a file at once / after the countdown, to the clipboard after the countdown
+        public bool AllScreens = false;          // false: the monitor with the cursor
+        public Keys FileKey = Keys.PrintScreen;
+        public Keys FileMods = Keys.Control;
+        public bool FileWin = false;
+        public Keys FileDelayKey = Keys.PrintScreen;
+        public Keys FileDelayMods = Keys.Control | Keys.Shift;
+        public bool FileDelayWin = false;
+        public Keys DelayKey = Keys.PrintScreen;
+        public Keys DelayMods = Keys.Shift;
+        public bool DelayWin = false;
+        // the countdown: length and where its badge is shown
+        public int DelaySeconds = 3;      // 1..60
+        public int DelayBadge = 0;        // 0 bottom right, 1 bottom left, 2 top right, 3 top left, 4 centre of the screen, 5 next to the cursor
+        public bool DelaySound = true;    // a tick every second, the shutter at the end
 
         // Saving
         public string Format = "png";            // png | jpg
@@ -47,6 +62,8 @@ namespace Copixy
         public int TextWeight = 600;
         public int ColorArgb = unchecked((int)0xFFFF2722);   // red, the first palette swatch
         public bool LineArrow = false;
+        /// <summary>Tools with Object Mode switched off (names of the Tool enum, comma-separated); it is on by default.</summary>
+        public string ObjectModeOff = "";
         public bool Dashed = false;
         public int EraserSize = 24;
         public int CursorSize = 1;             // 0 S, 1 M, 2 L
@@ -63,6 +80,8 @@ namespace Copixy
         public bool PrecisionMesh = false;
         /// <summary>Coordinates badge (x / y) at the top-left of the frame; click to type them.</summary>
         public bool ShowCoords = true;
+        public bool ShowTips = true;      // tooltips of the capture toolbar
+        public bool CaptureSound = false; // the shutter when a screenshot is copied or saved
         /// <summary>UI language: "" = as in Windows, or a code from <see cref="L.Codes"/>.</summary>
         public string Language = "";
 
@@ -71,10 +90,20 @@ namespace Copixy
         public const string DefaultToolOrder = "Line,Polyline,Pencil,Rect,Ellipse,Text,Cursor,Hand";
         public string ToolOrder = DefaultToolOrder;
         public string ToolsShown = "Line";
+        /// <summary>A capture starts with LastTool; off = with the first visible drawing tool.</summary>
+        public bool RememberTool = true;
         /// <summary>The tool picked last: the next capture starts with it (None = Move). The eraser is never stored.</summary>
         public Tool LastTool = Tool.None;
         /// <summary>Nudge amount, px: Shift + arrow keys move (Ctrl: resize) the area by it; Shift + dragging a side resizes in steps of it.</summary>
         public int Nudge = 10;
+
+        /// <summary>The tool a new capture starts with.</summary>
+        public Tool StartTool()
+        {
+            if (RememberTool) return LastTool;
+            var shown = OrderedTools().FindAll(IsToolShown);
+            return shown.Count > 0 ? shown[0] : Tool.None;
+        }
 
         /// <summary>All drawing tools in the user's order (unknown names dropped, missing ones appended).</summary>
         public List<Tool> OrderedTools()
@@ -95,6 +124,20 @@ namespace Copixy
         {
             foreach (var n in (ToolsShown ?? "").Split(',')) { Tool x; if (TryTool(n, out x) && x == t) return true; }
             return false;
+        }
+
+        /// <summary>Does this tool draw objects (which can be selected and edited) instead of plain drawings?</summary>
+        public bool IsObjectMode(Tool t)
+        {
+            return Array.IndexOf((ObjectModeOff ?? "").Split(','), t.ToString()) < 0;
+        }
+
+        public void SetObjectMode(Tool t, bool on)
+        {
+            var off = new List<string>((ObjectModeOff ?? "").Split(','));
+            off.RemoveAll(x => x.Length == 0 || x == t.ToString());
+            if (!on) off.Add(t.ToString());
+            ObjectModeOff = string.Join(",", off.ToArray());
         }
 
         static bool TryTool(string n, out Tool t)
@@ -211,6 +254,23 @@ namespace Copixy
             s.HotKey = (Keys)I(d, "HotKey", (int)s.HotKey);
             s.HotMods = (Keys)I(d, "HotMods", (int)s.HotMods);
             s.HotWin = B(d, "HotWin", s.HotWin);
+            s.DelayKey = (Keys)I(d, "DelayKey", (int)s.DelayKey);
+            s.DelayMods = (Keys)I(d, "DelayMods", (int)s.DelayMods);
+            s.DelayWin = B(d, "DelayWin", s.DelayWin);
+            s.AllScreens = B(d, "AllScreens", s.AllScreens);
+            s.FileKey = (Keys)I(d, "FileKey", (int)s.FileKey);
+            s.FileMods = (Keys)I(d, "FileMods", (int)s.FileMods);
+            s.FileWin = B(d, "FileWin", s.FileWin);
+            s.FileDelayKey = (Keys)I(d, "FileDelayKey", (int)s.FileDelayKey);
+            s.FileDelayMods = (Keys)I(d, "FileDelayMods", (int)s.FileDelayMods);
+            s.FileDelayWin = B(d, "FileDelayWin", s.FileDelayWin);
+            // the hotkeys added in 2.2 give way to the ones the user already has
+            var used = new List<string> { s.HotkeyText, s.DelayHotkeyText };
+            if (used.Contains(s.FileHotkeyText)) s.FileKey = Keys.None;
+            used.Add(s.FileHotkeyText);
+            if (used.Contains(s.FileDelayHotkeyText)) s.FileDelayKey = Keys.None;
+            s.DelaySeconds = Clamp(I(d, "DelaySeconds", s.DelaySeconds), 1, 60);
+            s.DelayBadge = Clamp(I(d, "DelayBadge", s.DelayBadge), 0, 5);
             s.Format = Str(d, "Format", s.Format) == "jpg" ? "jpg" : "png";
             s.JpgQuality = Clamp(I(d, "JpgQuality", s.JpgQuality), 1, 100);
             s.SaveFolder = Str(d, "SaveFolder", s.SaveFolder);
@@ -229,6 +289,7 @@ namespace Copixy
             int old = Array.IndexOf(Copixy.Theme.OldAccents, s.ColorArgb);
             if (old >= 0) s.ColorArgb = Copixy.Theme.Accents[old].ToArgb();   // red, orange, yellow, blue, green, purple → the new ones
             s.LineArrow = B(d, "LineArrow", s.LineArrow);
+            s.ObjectModeOff = Str(d, "ObjectModeOff", s.ObjectModeOff);
             s.Dashed = B(d, "Dashed", s.Dashed);
             s.EraserSize = Clamp(I(d, "EraserSize", s.EraserSize), 4, 200);
             s.Opacity = Clamp(I(d, "Opacity", s.Opacity), 10, 100);
@@ -240,11 +301,15 @@ namespace Copixy
             s.Precision = B(d, "Precision", s.Precision);
             s.PrecisionMesh = B(d, "PrecisionMesh", s.PrecisionMesh);
             s.ShowCoords = B(d, "ShowCoords", s.ShowCoords);
+            s.ShowTips = B(d, "ShowTips", s.ShowTips);
+            s.CaptureSound = B(d, "CaptureSound", s.CaptureSound);
+            s.DelaySound = B(d, "DelaySound", s.DelaySound);
             string lang;
             s.Language = d.TryGetValue("Language", out lang) ? lang.Trim() : "";
             s.ToolOrder = Str(d, "ToolOrder", s.ToolOrder);
             s.ToolsShown = Str(d, "ToolsShown", s.ToolsShown);
             if (s.OrderedTools().FindIndex(s.IsToolShown) < 0) s.ToolsShown = "Line";   // at least one visible
+            s.RememberTool = B(d, "RememberTool", s.RememberTool);
             if (!TryTool(Str(d, "LastTool", ""), out s.LastTool) || s.LastTool == Tool.Eraser) s.LastTool = Tool.None;
             s.Nudge = Clamp(I(d, "Nudge", s.Nudge), 1, 500);
             return s;
@@ -264,6 +329,18 @@ namespace Copixy
             sb.AppendLine("HotKey=" + (int)HotKey);
             sb.AppendLine("HotMods=" + (int)HotMods);
             sb.AppendLine("HotWin=" + HotWin);
+            sb.AppendLine("DelayKey=" + (int)DelayKey);
+            sb.AppendLine("DelayMods=" + (int)DelayMods);
+            sb.AppendLine("DelayWin=" + DelayWin);
+            sb.AppendLine("AllScreens=" + AllScreens);
+            sb.AppendLine("FileKey=" + (int)FileKey);
+            sb.AppendLine("FileMods=" + (int)FileMods);
+            sb.AppendLine("FileWin=" + FileWin);
+            sb.AppendLine("FileDelayKey=" + (int)FileDelayKey);
+            sb.AppendLine("FileDelayMods=" + (int)FileDelayMods);
+            sb.AppendLine("FileDelayWin=" + FileDelayWin);
+            sb.AppendLine("DelaySeconds=" + DelaySeconds);
+            sb.AppendLine("DelayBadge=" + DelayBadge);
             sb.AppendLine("Format=" + Format);
             sb.AppendLine("JpgQuality=" + JpgQuality);
             sb.AppendLine("SaveFolder=" + SaveFolder);
@@ -280,6 +357,7 @@ namespace Copixy
             sb.AppendLine("TextWeight=" + TextWeight);
             sb.AppendLine("Color=" + ColorArgb.ToString(CultureInfo.InvariantCulture));
             sb.AppendLine("LineArrow=" + LineArrow);
+            sb.AppendLine("ObjectModeOff=" + ObjectModeOff);
             sb.AppendLine("Dashed=" + Dashed);
             sb.AppendLine("EraserSize=" + EraserSize);
             sb.AppendLine("Opacity=" + Opacity);
@@ -291,10 +369,14 @@ namespace Copixy
             sb.AppendLine("Precision=" + Precision);
             sb.AppendLine("PrecisionMesh=" + PrecisionMesh);
             sb.AppendLine("ShowCoords=" + ShowCoords);
+            sb.AppendLine("ShowTips=" + ShowTips);
+            sb.AppendLine("CaptureSound=" + CaptureSound);
+            sb.AppendLine("DelaySound=" + DelaySound);
             sb.AppendLine("Language=" + Language);
             sb.AppendLine("ToolOrder=" + ToolOrder);
             sb.AppendLine("ToolsShown=" + ToolsShown);
             sb.AppendLine("LastTool=" + LastTool);
+            sb.AppendLine("RememberTool=" + RememberTool);
             sb.AppendLine("Nudge=" + Nudge);
             try { File.WriteAllText(FilePath, sb.ToString(), Encoding.UTF8); } catch { }
         }
@@ -341,6 +423,10 @@ namespace Copixy
         // ---------- hotkey ----------
 
         public string HotkeyText { get { return HotkeyToText(HotKey, HotMods, HotWin); } }
+        public string DelayHotkeyText { get { return HotkeyToText(DelayKey, DelayMods, DelayWin); } }
+
+        public string FileHotkeyText { get { return HotkeyToText(FileKey, FileMods, FileWin); } }
+        public string FileDelayHotkeyText { get { return HotkeyToText(FileDelayKey, FileDelayMods, FileDelayWin); } }
 
         public static string HotkeyToText(Keys key, Keys mods, bool win)
         {

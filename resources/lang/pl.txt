@@ -11,6 +11,10 @@
 = Automatycznie sprawdzaj aktualizacje (raz dziennie, przez GitHub)
 @ Show coordinates
 = Pokazuj współrzędne
+@ Show toolbar tooltips
+= Pokazuj podpowiedzi na pasku narzędzi
+@ Capture sound
+= Dźwięk zrzutu ekranu
 @ Hotkey
 = Skrót
 @ press new keys
@@ -59,14 +63,16 @@
 = Nast. nr
 @ Example:
 = Przykład:
-@ Ask for a file name when saving (Shift+click Save skips the dialog)
-= Pytaj o nazwę pliku przy zapisie (Shift+klik Zapisz pomija okno)
+@ Ask for a file name when saving (Ctrl+click Save skips the dialog)
+= Pytaj o nazwę pliku przy zapisie (Ctrl+klik Zapisz pomija okno dialogowe)
 @ Tools
 = Narzędzia
 @ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
 = Wybierz narzędzia zawsze widoczne na pasku; pozostałe trafią pod strzałkę. Przeciągaj narzędzia, aby zmienić ich kolejność.
 @ Please select at least one tool
 = Wybierz co najmniej jedno narzędzie
+@ Remember last used tool
+= Zapamiętaj ostatnio używane narzędzie
 @ Font
 = Czcionka
 @ Magnifier
@@ -391,8 +397,8 @@
 = Ctrl+C, Enter lub dwuklik
 @ Save without the dialog
 = Zapisać bez okna
-@ Ctrl+Shift+S or Shift+click Save
-= Ctrl+Shift+S lub Shift+klik Zapisz
+@ Ctrl + click Save
+= Ctrl + klik Zapisz
 @ Undo
 = Cofnij
 @ Redo
@@ -473,12 +479,56 @@
 = Ponów (Ctrl+Y)
 @ Settings
 = Ustawienia
-@ Save (Ctrl+S)\nShift+click — save without dialog
-= Zapisz (Ctrl+S)\nShift+klik — zapis bez okna
-@ Copy to clipboard (Ctrl+C)
-= Kopiuj do schowka (Ctrl+C)
+@ Save (Ctrl+S)\nCtrl+click — without dialog\nShift+click — with a delay\nCtrl+Shift+click — with a delay, without dialog
+= Zapisz (Ctrl+S)\nCtrl+klik — bez okna dialogowego\nShift+klik — z opóźnieniem\nCtrl+Shift+klik — z opóźnieniem, bez okna dialogowego
+@ Copy to clipboard (Ctrl+C)\nShift+click — with a delay
+= Kopiuj do schowka (Ctrl+C)\nShift+klik — z opóźnieniem
 @ Custom color…
 = Własny kolor…
+@ Object Mode on/off (B)\nMove, resize and edit what you have drawn
+= Tryb obiektów wł./wył. (B)\nPrzesuwaj, skaluj i zmieniaj to, co narysowano
+@ Object Mode on / off
+= Tryb obiektów wł. / wył.
+@ Objects
+= Obiekty
+@ Select an object
+= Zaznaczyć obiekt
+@ Click it with any tool except the eraser
+= Kliknięcie dowolnym narzędziem oprócz gumki
+@ Draw or type over an object
+= Rysować lub pisać na obiekcie
+@ Hold Ctrl
+= Przytrzymać Ctrl
+@ Move the object
+= Przesunąć obiekt
+@ Drag it, or arrow keys (Shift: nudge amount)
+= Przeciągnięcie lub strzałki (Shift: wielkość kroku)
+@ Resize or rotate
+= Zmienić rozmiar lub obrócić
+@ Drag the handles of the frame
+= Przeciąganie uchwytów ramki
+@ Change a line or polyline
+= Zmienić linię lub łamaną
+@ Drag its anchor points
+= Przeciąganie punktów kontrolnych
+@ Change the size of a cursor or hand
+= Zmienić rozmiar kursora lub dłoni
+@ Click it and pick a size, or mouse wheel
+= Kliknąć i wybrać rozmiar lub kółko myszy
+@ Keep proportions / turn by 15° / snap to 45°
+= Zachować proporcje / obrót co 15° / przyciąganie do 45°
+@ Shift while dragging
+= Shift podczas przeciągania
+@ Resize from the center
+= Zmienić rozmiar od środka
+@ Alt while dragging
+= Alt podczas przeciągania
+@ Delete the object
+= Usunąć obiekt
+@ Deselect
+= Usunąć zaznaczenie
+@ Esc, or click an empty place
+= Esc lub kliknięcie pustego miejsca
 @ Arrowhead on/off (A)
 = Grot strzałki wł./wył. (A)
 @ Filled shape on/off (F)
@@ -521,3 +571,77 @@
 = Półgruba
 @ Font weight: Bold
 = Gruba
+
+# ---------- delayed capture ----------
+@ Delayed capture
+= Zrzut z opóźnieniem
+@ Delay
+= Opóźnienie
+@ seconds
+= s
+@ Countdown
+= Odliczanie
+@ Delayed capture sounds
+= Dźwięki opóźnionego zrzutu
+@ Bottom right corner
+= Prawy dolny róg
+@ Bottom left corner
+= Lewy dolny róg
+@ Top right corner
+= Prawy górny róg
+@ Top left corner
+= Lewy górny róg
+@ Center of the screen
+= Środek ekranu
+@ Next to the cursor
+= Obok kursora
+@ Hotkey (Shift + PrtSc by default)
+= Skrót (domyślnie Shift + PrtSc)
+@ Capture right away during the countdown
+= Zrobić zrzut od razu w trakcie odliczania
+@ Press the hotkey again
+= Nacisnąć skrót ponownie
+@ Cancel the countdown
+= Anulować odliczanie
+@ Esc, click the countdown or the tray icon
+= Esc, kliknięcie odliczania lub ikony w zasobniku
+@ Screenshot copied to the clipboard
+= Zrzut skopiowany do schowka
+@ Whole screen
+= Cały ekran
+@ Capture all monitors (off: only the one with the cursor)
+= Przechwytuj wszystkie monitory (wył.: tylko ten z kursorem)
+@ To a file
+= Do pliku
+@ To a file, delayed
+= Do pliku z opóźnieniem
+@ Copy, delayed
+= Do schowka z opóźnieniem
+@ Whole screen to a file
+= Cały ekran do pliku
+@ Whole screen to a file in {0} s
+= Cały ekran do pliku za {0} s
+@ Whole screen to a file after the countdown
+= Cały ekran do pliku po odliczaniu
+@ Hotkey (Ctrl + PrtSc by default)
+= Skrót (domyślnie Ctrl + PrtSc)
+@ Hotkey (Ctrl + Shift + PrtSc by default)
+= Skrót (domyślnie Ctrl + Shift + PrtSc)
+@ The hotkeys must be different.
+= Skróty muszą być różne.
+@ Whole screen to the clipboard after the countdown
+= Cały ekran do schowka po odliczaniu
+@ Whole screen to the clipboard in {0} s
+= Cały ekran do schowka za {0} s
+@ Copy the area after the countdown
+= Skopiować obszar po odliczaniu
+@ Shift+C or Shift + click Copy
+= Shift+C lub Shift + klik Kopiuj
+@ Save the area after the countdown
+= Zapisać obszar po odliczaniu
+@ Shift+S or Shift + click Save
+= Shift+S lub Shift + klik Zapisz
+@ The same without the dialog
+= To samo bez okna dialogowego
+@ Ctrl+Shift+S or Ctrl + Shift + click Save
+= Ctrl+Shift+S lub Ctrl + Shift + klik Zapisz

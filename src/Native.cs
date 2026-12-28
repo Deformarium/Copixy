@@ -25,6 +25,29 @@ namespace Copixy
         [DllImport("user32.dll")]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
 
+        [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+        [DllImport("user32.dll")] public static extern short GetAsyncKeyState(int key);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hWnd, IntPtr processId);
+        [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+        [DllImport("user32.dll")] static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool attach);
+        [DllImport("user32.dll")] static extern bool BringWindowToTop(IntPtr hWnd);
+
+        /// <summary>Brings our window to the front even when another program has the focus (after a countdown
+        /// the user is in some other window): briefly shares that window's input state, as Windows requires.</summary>
+        public static void ForceForeground(IntPtr hWnd)
+        {
+            try
+            {
+                IntPtr fg = GetForegroundWindow();
+                uint other = fg == IntPtr.Zero ? 0 : GetWindowThreadProcessId(fg, IntPtr.Zero), me = GetCurrentThreadId();
+                bool attached = other != 0 && other != me && AttachThreadInput(me, other, true);
+                BringWindowToTop(hWnd);
+                SetForegroundWindow(hWnd);
+                if (attached) AttachThreadInput(me, other, false);
+            }
+            catch { }
+        }
+
         [DllImport("user32.dll")]
         static extern bool SetProcessDPIAware();
 

@@ -11,6 +11,10 @@
 = Rechercher les mises à jour automatiquement (une fois par jour, via GitHub)
 @ Show coordinates
 = Afficher les coordonnées
+@ Show toolbar tooltips
+= Afficher les info-bulles de la barre d’outils
+@ Capture sound
+= Son de capture
 @ Hotkey
 = Raccourci
 @ press new keys
@@ -59,14 +63,16 @@
 = N° suivant
 @ Example:
 = Exemple :
-@ Ask for a file name when saving (Shift+click Save skips the dialog)
-= Demander le nom du fichier à l’enregistrement (Maj+clic sur Enregistrer ignore la boîte de dialogue)
+@ Ask for a file name when saving (Ctrl+click Save skips the dialog)
+= Demander le nom du fichier à l’enregistrement (Ctrl+clic sur Enregistrer ignore la boîte de dialogue)
 @ Tools
 = Outils
 @ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
 = Choisissez les outils toujours visibles dans la barre ; les autres passent sous la flèche. Faites glisser les outils pour changer leur ordre.
 @ Please select at least one tool
 = Sélectionnez au moins un outil
+@ Remember last used tool
+= Mémoriser le dernier outil utilisé
 @ Font
 = Police
 @ Magnifier
@@ -401,8 +407,8 @@
 = Ctrl+C, Entrée ou double-clic
 @ Save without the dialog
 = Enregistrer sans boîte de dialogue
-@ Ctrl+Shift+S or Shift+click Save
-= Ctrl+Maj+S ou Maj+clic sur Enregistrer
+@ Ctrl + click Save
+= Ctrl + clic sur Enregistrer
 @ Undo
 = Annuler
 @ Redo
@@ -483,12 +489,56 @@
 = Rétablir (Ctrl+Y)
 @ Settings
 = Paramètres
-@ Save (Ctrl+S)\nShift+click — save without dialog
-= Enregistrer (Ctrl+S)\nMaj+clic — sans boîte de dialogue
-@ Copy to clipboard (Ctrl+C)
-= Copier dans le presse-papiers (Ctrl+C)
+@ Save (Ctrl+S)\nCtrl+click — without dialog\nShift+click — with a delay\nCtrl+Shift+click — with a delay, without dialog
+= Enregistrer (Ctrl+S)\nCtrl+clic — sans boîte de dialogue\nMaj+clic — en différé\nCtrl+Maj+clic — en différé, sans boîte de dialogue
+@ Copy to clipboard (Ctrl+C)\nShift+click — with a delay
+= Copier dans le presse-papiers (Ctrl+C)\nMaj+clic — en différé
 @ Custom color…
 = Couleur personnalisée…
+@ Object Mode on/off (B)\nMove, resize and edit what you have drawn
+= Mode objet oui/non (B)\nDéplacer, redimensionner et modifier les dessins
+@ Object Mode on / off
+= Mode objet oui / non
+@ Objects
+= Objets
+@ Select an object
+= Sélectionner un objet
+@ Click it with any tool except the eraser
+= Clic avec n’importe quel outil sauf la gomme
+@ Draw or type over an object
+= Dessiner ou écrire par-dessus un objet
+@ Hold Ctrl
+= Maintenir Ctrl
+@ Move the object
+= Déplacer l’objet
+@ Drag it, or arrow keys (Shift: nudge amount)
+= Glisser ou touches fléchées (Maj : pas)
+@ Resize or rotate
+= Redimensionner ou pivoter
+@ Drag the handles of the frame
+= Glisser les poignées du cadre
+@ Change a line or polyline
+= Modifier une ligne ou une polyligne
+@ Drag its anchor points
+= Glisser ses points d’ancrage
+@ Change the size of a cursor or hand
+= Changer la taille d’un curseur ou d’une main
+@ Click it and pick a size, or mouse wheel
+= Cliquer et choisir une taille, ou molette
+@ Keep proportions / turn by 15° / snap to 45°
+= Garder les proportions / pivoter par 15° / aligner à 45°
+@ Shift while dragging
+= Maj en glissant
+@ Resize from the center
+= Redimensionner depuis le centre
+@ Alt while dragging
+= Alt en glissant
+@ Delete the object
+= Supprimer l’objet
+@ Deselect
+= Désélectionner
+@ Esc, or click an empty place
+= Échap ou clic sur un endroit vide
 @ Arrowhead on/off (A)
 = Pointe de flèche oui/non (A)
 @ Filled shape on/off (F)
@@ -533,3 +583,77 @@
 = Gras
 @ Blend mode: Normal
 = Normal
+
+# ---------- delayed capture ----------
+@ Delayed capture
+= Capture différée
+@ Delay
+= Délai
+@ seconds
+= s
+@ Countdown
+= Compte à rebours
+@ Delayed capture sounds
+= Sons de la capture différée
+@ Bottom right corner
+= Coin inférieur droit
+@ Bottom left corner
+= Coin inférieur gauche
+@ Top right corner
+= Coin supérieur droit
+@ Top left corner
+= Coin supérieur gauche
+@ Center of the screen
+= Centre de l’écran
+@ Next to the cursor
+= À côté du curseur
+@ Hotkey (Shift + PrtSc by default)
+= Raccourci (Maj + PrtSc par défaut)
+@ Capture right away during the countdown
+= Capturer tout de suite pendant le compte à rebours
+@ Press the hotkey again
+= Appuyer à nouveau sur le raccourci
+@ Cancel the countdown
+= Annuler le compte à rebours
+@ Esc, click the countdown or the tray icon
+= Esc, clic sur le compte à rebours ou l’icône de notification
+@ Screenshot copied to the clipboard
+= Capture copiée dans le presse-papiers
+@ Whole screen
+= Tout l’écran
+@ Capture all monitors (off: only the one with the cursor)
+= Capturer tous les moniteurs (désactivé : seulement celui du curseur)
+@ To a file
+= Vers un fichier
+@ To a file, delayed
+= Vers un fichier, différé
+@ Copy, delayed
+= Copier, différé
+@ Whole screen to a file
+= Tout l’écran vers un fichier
+@ Whole screen to a file in {0} s
+= Tout l’écran vers un fichier dans {0} s
+@ Whole screen to a file after the countdown
+= Tout l’écran vers un fichier après le compte à rebours
+@ Hotkey (Ctrl + PrtSc by default)
+= Raccourci (Ctrl + PrtSc par défaut)
+@ Hotkey (Ctrl + Shift + PrtSc by default)
+= Raccourci (Ctrl + Maj + PrtSc par défaut)
+@ The hotkeys must be different.
+= Les raccourcis doivent être différents.
+@ Whole screen to the clipboard after the countdown
+= Tout l’écran dans le presse-papiers après le compte à rebours
+@ Whole screen to the clipboard in {0} s
+= Tout l’écran dans le presse-papiers dans {0} s
+@ Copy the area after the countdown
+= Copier la zone après le compte à rebours
+@ Shift+C or Shift + click Copy
+= Maj+C ou Maj + clic sur Copier
+@ Save the area after the countdown
+= Enregistrer la zone après le compte à rebours
+@ Shift+S or Shift + click Save
+= Maj+S ou Maj + clic sur Enregistrer
+@ The same without the dialog
+= Idem sans boîte de dialogue
+@ Ctrl+Shift+S or Ctrl + Shift + click Save
+= Ctrl+Maj+S ou Ctrl + Maj + clic sur Enregistrer

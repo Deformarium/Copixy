@@ -63,6 +63,14 @@ namespace Copixy
             Section("Capture",
                 "Take a screenshot", "Hotkey (PrtSc by default)",
                 "Take a screenshot", "Click the tray icon",
+                "Whole screen to a file", "Hotkey (Ctrl + PrtSc by default)",
+                "Whole screen to a file after the countdown", "Hotkey (Ctrl + Shift + PrtSc by default)",
+                "Whole screen to the clipboard after the countdown", "Hotkey (Shift + PrtSc by default)",
+                "Copy the area after the countdown", "Shift+C or Shift + click Copy",
+                "Save the area after the countdown", "Shift+S or Shift + click Save",
+                "The same without the dialog", "Ctrl+Shift+S or Ctrl + Shift + click Save",
+                "Capture right away during the countdown", "Press the hotkey again",
+                "Cancel the countdown", "Esc, click the countdown or the tray icon",
                 "Close capture", "Esc");
 
             Section("Selecting an area",
@@ -96,6 +104,7 @@ namespace Copixy
                 "Drop the current tool", "Right-click");
 
             Section("Drawing",
+                "Object Mode on / off", "B",
                 "Dashed on / off", "D",
                 "Arrowhead on / off (line, polyline)", "A",
                 "Filled rectangle / ellipse on / off", "F",
@@ -105,6 +114,18 @@ namespace Copixy
                 "Thickness, text or eraser size", "Mouse wheel",
                 "Erase all drawings", "Delete",
                 "Delete the hovered text or cursor", "Delete, or click ×");
+
+            Section("Objects",
+                "Select an object", "Click it with any tool except the eraser",
+                "Draw or type over an object", "Hold Ctrl",
+                "Move the object", "Drag it, or arrow keys (Shift: nudge amount)",
+                "Resize or rotate", "Drag the handles of the frame",
+                "Change a line or polyline", "Drag its anchor points",
+                "Change the size of a cursor or hand", "Click it and pick a size, or mouse wheel",
+                "Keep proportions / turn by 15° / snap to 45°", "Shift while dragging",
+                "Resize from the center", "Alt while dragging",
+                "Delete the object", "Delete, or click ×",
+                "Deselect", "Esc, or click an empty place");
 
             Section("Text",
                 "New line", "Enter",
@@ -131,7 +152,7 @@ namespace Copixy
             Section("Copy and save",
                 "Copy to clipboard", "Ctrl+C, Enter or double-click",
                 "Save", "Ctrl+S",
-                "Save without the dialog", "Ctrl+Shift+S or Shift+click Save",
+                "Save without the dialog", "Ctrl + click Save",
                 "Undo", "Ctrl+Z",
                 "Redo", "Ctrl+Y or Ctrl+Shift+Z");
 

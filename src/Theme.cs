@@ -41,6 +41,8 @@ namespace Copixy
         public Color CoordBg, CoordBgHover, CoordBorder, CoordBorderHover;   // Background/On Image/Overlay 1, 2; Border/Focus/Overlay 2, Outer
         public Color Link, ScrollKnob, ScrollKnobHover, ScrollKnobPressed, TextTertiary;   // knob: Border/Neutral/Subtler, Subtle, Bolder
         public Color WarnIcon, WarnBg, WarnBorder, WarnText;
+        // delayed-capture countdown badge (Figma "Count_Down"): viewfinder corners Brand/Gradint stop Top / Bottom
+        public Color BadgeCornerTop, BadgeCornerBottom;
 
         /// <summary>Drawing palette, in menu order (Figma "Palette Drop Menu - Md", 2026-12-05).</summary>
         public static readonly Color[] Accents =
@@ -76,6 +78,7 @@ namespace Copixy
             CoordBg = Hex("#ffffffe5"), CoordBgHover = Hex("#ffffff"), CoordBorder = Hex("#00000033"), CoordBorderHover = Hex("#000000"),
             Card = Hex("#64769012"), Link = Hex("#125fd8"), ScrollKnob = Hex("#c9d0db"), ScrollKnobHover = Hex("#bac2cf"), ScrollKnobPressed = Hex("#98a5b7"), TextTertiary = Hex("#647690b3"),
             WarnIcon = Hex("#d56a00"), WarnBg = Hex("#fff4ed"), WarnBorder = Hex("#ffbd95"), WarnText = Hex("#a94800"),
+            BadgeCornerTop = Hex("#153c77"), BadgeCornerBottom = Hex("#0c223d"),
         };
 
         public static readonly Theme DarkTheme = new Theme
@@ -98,6 +101,7 @@ namespace Copixy
             CoordBg = Hex("#000000cc"), CoordBgHover = Hex("#000000"), CoordBorder = Hex("#ffffff33"), CoordBorderHover = Hex("#ffffff"),
             Card = Hex("#64769012"), Link = Hex("#3a81fa"), ScrollKnob = Hex("#2e3847"), ScrollKnobHover = Hex("#374353"), ScrollKnobPressed = Hex("#414d60"), TextTertiary = Hex("#647690b3"),
             WarnIcon = Hex("#d56a00"), WarnBg = Hex("#4d1d00"), WarnBorder = Hex("#652f00"), WarnText = Hex("#ffd8c6"),
+            BadgeCornerTop = Hex("#f5f7fa"), BadgeCornerBottom = Hex("#c4ceda"),
         };
 
         /// <summary>0 = as in Windows, 1 = light, 2 = dark.</summary>

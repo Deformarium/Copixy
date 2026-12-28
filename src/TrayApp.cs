@@ -14,7 +14,7 @@ namespace Copixy
         readonly NotifyIcon tray;
         readonly HotkeyWindow hotkeys;
         readonly SynchronizationContext ui;
-        readonly ToolStripMenuItem captureItem;
+        readonly ToolStripMenuItem captureItem, delayItem, fileItem, fileDelayItem;
         CaptureForm capture;
         SettingsForm settingsForm;
         string lastSavedPath;
@@ -22,6 +22,8 @@ namespace Copixy
         readonly System.Windows.Forms.Timer updateTimer = new System.Windows.Forms.Timer();
         bool checkingUpdates;
         bool hotkeyOk;
+        string busyHotkeys = "";         // the other hotkeys that another program holds
+        bool balloonIsSaved;             // the balloon is about a saved file: a click opens its folder
 
         public TrayApp(EventWaitHandle wakeEvent, bool fromAutostart)
         {
@@ -31,12 +33,21 @@ namespace Copixy
             ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
 
             hotkeys = new HotkeyWindow();
-            hotkeys.Pressed += () => BeginCapture(0);
+            hotkeys.Pressed += id =>
+            {
+                if (id == HotkeyWindow.DelayId) StartDelayed(false);
+                else if (id == HotkeyWindow.FileDelayId) StartDelayed(true);
+                else if (id == HotkeyWindow.FileId) ScreenToFile(0);
+                else BeginCapture(0);
+            };
 
             menu = new ContextMenuStrip();
             captureItem = MenuItem("Take screenshot", delegate { BeginCapture(200); });
             captureItem.Font = new Font(captureItem.Font, FontStyle.Bold);
             menu.Items.Add(captureItem);
+            menu.Items.Add(fileItem = MenuItem("Whole screen to a file", delegate { ScreenToFile(250); }));
+            menu.Items.Add(fileDelayItem = new ToolStripMenuItem("", null, delegate { StartDelayed(true); }));
+            menu.Items.Add(delayItem = new ToolStripMenuItem("", null, delegate { StartDelayed(false); }));
             menu.Items.Add(MenuItem("Open screenshots folder", delegate { OpenFolder(); }));
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(MenuItem("Check for updates…", delegate { CheckForUpdates(true); }));
@@ -51,7 +62,12 @@ namespace Copixy
                 ContextMenuStrip = menu,
                 Visible = true
             };
-            tray.MouseClick += (s, e) => { if (e.Button == MouseButtons.Left) BeginCapture(200); };
+            tray.MouseClick += (s, e) =>
+            {
+                if (e.Button != MouseButtons.Left) return;
+                if (DelayedRun.Running) DelayedRun.Cancel();   // a click on the tray icon during the countdown cancels it
+                else BeginCapture(200);
+            };
             tray.BalloonTipClicked += delegate
             {
                 if (balloonUrl != null)
@@ -59,7 +75,7 @@ namespace Copixy
                     try { Process.Start(balloonUrl); } catch { }
                     return;
                 }
-                if (lastSavedPath != null && File.Exists(lastSavedPath))
+                if (balloonIsSaved && lastSavedPath != null && File.Exists(lastSavedPath))
                     try { Process.Start("explorer.exe", "/select,\"" + lastSavedPath + "\""); } catch { }
             };
 
@@ -89,6 +105,7 @@ namespace Copixy
 
             if (Settings.FirstRun || !hotkeyOk)
                 ShowStartupBalloon();
+            else if (busyHotkeys.Length > 0) ShowHotkeyBalloon(busyHotkeys);
         }
 
         ContextMenuStrip menu;
@@ -106,6 +123,20 @@ namespace Copixy
                 var en = it.Tag as string;
                 if (en != null) it.Text = L.T(en);
             }
+            ApplyDelayTexts();
+        }
+
+        void ApplyDelayTexts()
+        {
+            delayItem.Text = L.F("Whole screen to the clipboard in {0} s", S.DelaySeconds);
+            fileDelayItem.Text = L.F("Whole screen to a file in {0} s", S.DelaySeconds);
+        }
+
+        void ShowHotkeyBalloon(string keys)
+        {
+            balloonUrl = null;
+            balloonIsSaved = false;
+            tray.ShowBalloonTip(4000, "Copixy", L.F("Hotkey {0} is used by another program. Choose another one.", keys), ToolTipIcon.Warning);
         }
 
         void ShowStartupBalloon()
@@ -114,18 +145,29 @@ namespace Copixy
                 ? L.F("Running in the system tray. Capture: {0} or click the tray icon.", S.HotkeyText)
                 : L.F("Could not register {0} — it may be used by another program. Choose another one in Settings.", S.HotkeyText);
             balloonUrl = null;
+            balloonIsSaved = false;
             tray.ShowBalloonTip(4000, "Copixy", msg, hotkeyOk ? ToolTipIcon.Info : ToolTipIcon.Warning);
         }
 
         void RegisterHotkey()
         {
-            hotkeyOk = hotkeys.Register(S.HotKey, S.HotMods, S.HotWin);
+            hotkeyOk = hotkeys.Register(HotkeyWindow.MainId, S.HotKey, S.HotMods, S.HotWin);
+            var busy = new System.Collections.Generic.List<string>();
+            if (!hotkeys.Register(HotkeyWindow.FileId, S.FileKey, S.FileMods, S.FileWin)) busy.Add(S.FileHotkeyText);
+            if (!hotkeys.Register(HotkeyWindow.FileDelayId, S.FileDelayKey, S.FileDelayMods, S.FileDelayWin)) busy.Add(S.FileDelayHotkeyText);
+            if (!hotkeys.Register(HotkeyWindow.DelayId, S.DelayKey, S.DelayMods, S.DelayWin)) busy.Add(S.DelayHotkeyText);
+            busyHotkeys = string.Join(", ", busy.ToArray());
             captureItem.ShortcutKeyDisplayString = S.HotkeyText;
+            delayItem.ShortcutKeyDisplayString = S.DelayKey == Keys.None ? "" : S.DelayHotkeyText;
+            fileItem.ShortcutKeyDisplayString = S.FileKey == Keys.None ? "" : S.FileHotkeyText;
+            fileDelayItem.ShortcutKeyDisplayString = S.FileDelayKey == Keys.None ? "" : S.FileDelayHotkeyText;
+            ApplyDelayTexts();
             tray.Text = "Copixy — " + S.HotkeyText;
         }
 
         void BeginCapture(int delayMs)
         {
+            if (DelayedRun.Running) { DelayedRun.Now(); return; }   // a hotkey during the countdown: capture right away
             if (capture != null && !capture.IsDisposed)
             {
                 capture.Activate();
@@ -142,29 +184,123 @@ namespace Copixy
         void DoCapture()
         {
             if (capture != null && !capture.IsDisposed) return;
-            Rectangle vs = SystemInformation.VirtualScreen;
-            Bitmap bmp;
+            var bmp = GrabScreen(SystemInformation.VirtualScreen);
+            if (bmp != null) OpenCapture(bmp);
+        }
+
+        /// <summary>Copies a part of the virtual screen; null (and a balloon) when that fails.</summary>
+        Bitmap GrabScreen(Rectangle vs)
+        {
             try
             {
-                bmp = new Bitmap(vs.Width, vs.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+                var bmp = new Bitmap(vs.Width, vs.Height, System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
                 using (var g = Graphics.FromImage(bmp))
                     Native.CopyScreen(g, vs);
+                return bmp;
             }
             catch (Exception ex)
             {
                 balloonUrl = null;
+                balloonIsSaved = false;
                 tray.ShowBalloonTip(3000, "Copixy", L.T("Screen capture failed:") + " " + ex.Message, ToolTipIcon.Error);
-                return;
+                return null;
             }
-            capture = new CaptureForm(S, bmp, vs, owner => ShowSettings(owner), OnSaved);
+        }
+
+        void OpenCapture(Bitmap bmp)
+        {
+            capture = new CaptureForm(S, bmp, SystemInformation.VirtualScreen, owner => ShowSettings(owner), OnSaved);
             capture.FormClosed += delegate { capture = null; };
             capture.Show();
+        }
+
+        // ================= the whole screen without the capture window =================
+        // To a file at once (Ctrl+PrtSc) or after the countdown (Ctrl+Shift+PrtSc), to the clipboard after the
+        // countdown (Shift+PrtSc); also in the tray menu. During the countdown menus, tooltips and hover states can be
+        // opened. The area version (Shift+click Copy / Save in the capture window) lives in CaptureForm; both run
+        // through DelayedRun.
+
+        /// <summary>The monitor with the cursor, or all of them (Settings → Whole screen).</summary>
+        Rectangle WholeScreen()
+        {
+            return S.AllScreens ? SystemInformation.VirtualScreen : Screen.FromPoint(Cursor.Position).Bounds;
+        }
+
+        /// <summary>A capture must not start: one is open, or the settings are. A running countdown is finished right away.</summary>
+        bool Busy()
+        {
+            if (DelayedRun.Running) { DelayedRun.Now(); return true; }
+            if (capture != null && !capture.IsDisposed) { capture.Activate(); return true; }
+            return settingsForm != null;
+        }
+
+        /// <param name="delayMs">from the tray menu: let it disappear first</param>
+        void ScreenToFile(int delayMs)
+        {
+            if (Busy()) return;
+            if (delayMs > 0) { DelayedRun.After(delayMs, () => ScreenToFile(0)); return; }
+            var bmp = GrabScreen(WholeScreen());
+            if (bmp == null) return;
+            if (S.CaptureSound) Sounds.Capture();
+            SaveScreen(bmp);
+        }
+
+        void StartDelayed(bool toFile)
+        {
+            if (Busy()) return;
+            Bitmap bmp = null;
+            // the monitor is chosen at the end of the countdown: the cursor may have moved to another one
+            DelayedRun.Start(S, null,
+                () => { bmp = GrabScreen(WholeScreen()); return bmp != null; },
+                () => { if (toFile) SaveScreen(bmp); else CopyScreen(bmp); },
+                null);
+        }
+
+        static Bitmap Flat(Bitmap bmp)
+        {
+            var flat = new Bitmap(bmp.Width, bmp.Height, System.Drawing.Imaging.PixelFormat.Format24bppRgb);
+            using (var g = Graphics.FromImage(flat)) g.DrawImageUnscaled(bmp, 0, 0);
+            return flat;
+        }
+
+        void SaveScreen(Bitmap bmp)
+        {
+            try
+            {
+                string path;
+                using (bmp)
+                using (var flat = Flat(bmp)) path = ImageSaver.Auto(S, flat);
+                OnSaved(path);
+            }
+            catch (Exception ex) { ShowError("Could not save the file:", ex); }
+        }
+
+        void CopyScreen(Bitmap bmp)
+        {
+            try
+            {
+                using (bmp)
+                using (var flat = Flat(bmp)) Clipboard.SetDataObject(flat, true, 10, 60);
+                FocusRelay.Run();   // so the program in front notices the new picture
+                balloonUrl = null;
+                balloonIsSaved = false;
+                tray.ShowBalloonTip(2500, "Copixy", L.T("Screenshot copied to the clipboard"), ToolTipIcon.None);
+            }
+            catch (Exception ex) { ShowError("Could not copy to clipboard:", ex); }
+        }
+
+        void ShowError(string text, Exception ex)
+        {
+            balloonUrl = null;
+            balloonIsSaved = false;
+            tray.ShowBalloonTip(3000, "Copixy", L.T(text) + " " + ex.Message, ToolTipIcon.Error);
         }
 
         void OnSaved(string path)
         {
             lastSavedPath = path;
             balloonUrl = null;
+            balloonIsSaved = true;
             tray.ShowBalloonTip(2500, L.T("Saved"), Path.GetFileName(path) + "\n" + L.T("Click to open the folder."), ToolTipIcon.None);
         }
 
@@ -189,6 +325,7 @@ namespace Copixy
                     else if (manual)
                     {
                         balloonUrl = null;
+                        balloonIsSaved = false;
                         tray.ShowBalloonTip(4000, L.T("Copixy is up to date"), L.F("You have the latest version ({0}).", AppInfo.Version), ToolTipIcon.Info);
                     }
                     S.Save();
@@ -226,7 +363,8 @@ namespace Copixy
         void ShowSettings(IWin32Window owner)
         {
             if (settingsForm != null) { settingsForm.Activate(); return; }
-            hotkeys.Unregister();   // so the hotkey can be pressed in the input box
+            DelayedRun.Cancel();
+            hotkeys.UnregisterAll();   // so the hotkeys can be pressed in the input boxes
             using (settingsForm = new SettingsForm(S))
             {
                 if (owner == null) settingsForm.StartPosition = FormStartPosition.CenterScreen;
@@ -244,19 +382,17 @@ namespace Copixy
                     c.BeginInvoke((MethodInvoker)delegate { if (!c.IsDisposed) c.Close(); });
             }
             RegisterHotkey();
-            if (!hotkeyOk)
-            {
-                balloonUrl = null;
-                tray.ShowBalloonTip(4000, "Copixy", L.F("Hotkey {0} is used by another program. Choose another one.", S.HotkeyText), ToolTipIcon.Warning);
-            }
+            if (!hotkeyOk) ShowHotkeyBalloon(S.HotkeyText);
+            else if (busyHotkeys.Length > 0) ShowHotkeyBalloon(busyHotkeys);
         }
 
         protected override void ExitThreadCore()
         {
             if (capture != null && !capture.IsDisposed) capture.Close();
+            DelayedRun.Cancel();
             updateTimer.Stop();
             updateTimer.Dispose();
-            hotkeys.Unregister();
+            hotkeys.UnregisterAll();
             hotkeys.DestroyHandle();
             tray.Visible = false;
             tray.Dispose();
@@ -265,39 +401,46 @@ namespace Copixy
         }
     }
 
-    /// <summary>Invisible window that receives the global hotkey (RegisterHotKey).</summary>
+    /// <summary>Invisible window that receives the global hotkeys (RegisterHotKey): capture and the whole-screen ones.</summary>
     class HotkeyWindow : NativeWindow
     {
-        const int Id = 0x5C01;
-        bool registered;
-        public event Action Pressed;
+        public const int MainId = 0x5C01, DelayId = 0x5C02, FileId = 0x5C04, FileDelayId = 0x5C05;   // 0x5C03: EscapeKey
+        readonly System.Collections.Generic.HashSet<int> registered = new System.Collections.Generic.HashSet<int>();
+        public event Action<int> Pressed;
 
-        public HotkeyWindow() { CreateHandle(new CreateParams()); }
+        public HotkeyWindow() { CreateHandle(new CreateParams { Caption = "" }); }
 
-        public bool Register(Keys key, Keys mods, bool win)
+        /// <summary>Registers the hotkey under this id (replacing the old one); a hotkey of None counts as success.</summary>
+        public bool Register(int id, Keys key, Keys mods, bool win)
         {
-            Unregister();
+            Unregister(id);
             if (key == Keys.None) return true;
             uint m = Native.MOD_NOREPEAT;
             if ((mods & Keys.Control) != 0) m |= Native.MOD_CONTROL;
             if ((mods & Keys.Shift) != 0) m |= Native.MOD_SHIFT;
             if ((mods & Keys.Alt) != 0) m |= Native.MOD_ALT;
             if (win) m |= Native.MOD_WIN;
-            registered = Native.RegisterHotKey(Handle, Id, m, (uint)key);
-            return registered;
+            bool ok = Native.RegisterHotKey(Handle, id, m, (uint)key);
+            if (ok) registered.Add(id);
+            return ok;
         }
 
-        public void Unregister()
+        public void Unregister(int id)
         {
-            if (registered) Native.UnregisterHotKey(Handle, Id);
-            registered = false;
+            if (registered.Remove(id)) Native.UnregisterHotKey(Handle, id);
+        }
+
+        public void UnregisterAll()
+        {
+            foreach (int id in new System.Collections.Generic.List<int>(registered)) Native.UnregisterHotKey(Handle, id);
+            registered.Clear();
         }
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == Native.WM_HOTKEY && (int)m.WParam == Id)
+            if (m.Msg == Native.WM_HOTKEY && registered.Contains((int)m.WParam))
             {
-                if (Pressed != null) Pressed();
+                if (Pressed != null) Pressed((int)m.WParam);
                 return;
             }
             base.WndProc(ref m);

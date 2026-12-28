@@ -11,6 +11,10 @@
 = Перевіряти оновлення автоматично (раз на день, через GitHub)
 @ Show coordinates
 = Показувати координати
+@ Show toolbar tooltips
+= Показувати підказки на панелі інструментів
+@ Capture sound
+= Звук захоплення
 @ Hotkey
 = Гаряча клавіша
 @ press new keys
@@ -59,14 +63,16 @@
 = Наст. №
 @ Example:
 = Приклад:
-@ Ask for a file name when saving (Shift+click Save skips the dialog)
-= Питати ім’я файлу під час збереження (Shift+клік на «Зберегти» — без діалогу)
+@ Ask for a file name when saving (Ctrl+click Save skips the dialog)
+= Запитувати ім’я файлу під час збереження (Ctrl+клацання по «Зберегти» — без діалогу)
 @ Tools
 = Інструменти
 @ Select the tools that will always be visible on the toolbar; the others go under the chevron. Drag and drop the tools to change their order.
 = Позначте інструменти, які завжди видно на панелі; решта йдуть під шеврон. Перетягуйте інструменти, щоб змінити їхній порядок.
 @ Please select at least one tool
 = Виберіть хоча б один інструмент
+@ Remember last used tool
+= Запам’ятовувати останній інструмент
 @ Font
 = Шрифт
 @ Magnifier
@@ -391,8 +397,8 @@
 = Ctrl+C, Enter або подвійне клацання
 @ Save without the dialog
 = Зберегти без діалогу
-@ Ctrl+Shift+S or Shift+click Save
-= Ctrl+Shift+S або Shift+клік на «Зберегти»
+@ Ctrl + click Save
+= Ctrl + клацання по «Зберегти»
 @ Undo
 = Скасувати
 @ Redo
@@ -473,12 +479,56 @@
 = Повторити (Ctrl+Y)
 @ Settings
 = Налаштування
-@ Save (Ctrl+S)\nShift+click — save without dialog
-= Зберегти (Ctrl+S)\nShift+клік — без діалогу
-@ Copy to clipboard (Ctrl+C)
-= Копіювати в буфер обміну (Ctrl+C)
+@ Save (Ctrl+S)\nCtrl+click — without dialog\nShift+click — with a delay\nCtrl+Shift+click — with a delay, without dialog
+= Зберегти (Ctrl+S)\nCtrl+клацання — без діалогу\nShift+клацання — із затримкою\nCtrl+Shift+клацання — із затримкою, без діалогу
+@ Copy to clipboard (Ctrl+C)\nShift+click — with a delay
+= Копіювати в буфер обміну (Ctrl+C)\nShift+клацання — із затримкою
 @ Custom color…
 = Свій колір…
+@ Object Mode on/off (B)\nMove, resize and edit what you have drawn
+= Режим об’єктів увімк./вимк. (B)\nНамальоване можна рухати, масштабувати й змінювати
+@ Object Mode on / off
+= Режим об’єктів увімк. / вимк.
+@ Objects
+= Об’єкти
+@ Select an object
+= Виділити об’єкт
+@ Click it with any tool except the eraser
+= Клацання будь-яким інструментом, крім гумки
+@ Draw or type over an object
+= Малювати або писати поверх об’єкта
+@ Hold Ctrl
+= Утримувати Ctrl
+@ Move the object
+= Перемістити об’єкт
+@ Drag it, or arrow keys (Shift: nudge amount)
+= Перетягнути або стрілки (Shift: величина кроку)
+@ Resize or rotate
+= Змінити розмір або повернути
+@ Drag the handles of the frame
+= Тягнути за маркери рамки
+@ Change a line or polyline
+= Змінити лінію або ламану
+@ Drag its anchor points
+= Тягнути за опорні точки
+@ Change the size of a cursor or hand
+= Змінити розмір курсора або руки
+@ Click it and pick a size, or mouse wheel
+= Клацнути й вибрати розмір або коліщатко миші
+@ Keep proportions / turn by 15° / snap to 45°
+= Зберегти пропорції / поворот по 15° / прив’язка до 45°
+@ Shift while dragging
+= Shift під час перетягування
+@ Resize from the center
+= Змінити розмір від центру
+@ Alt while dragging
+= Alt під час перетягування
+@ Delete the object
+= Видалити об’єкт
+@ Deselect
+= Зняти виділення
+@ Esc, or click an empty place
+= Esc або клацання по порожньому місцю
 @ Arrowhead on/off (A)
 = Стрілка увімк./вимк. (A)
 @ Filled shape on/off (F)
@@ -521,3 +571,77 @@
 = Напівжирний
 @ Font weight: Bold
 = Жирний
+
+# ---------- delayed capture ----------
+@ Delayed capture
+= Відкладений знімок
+@ Delay
+= Затримка
+@ seconds
+= сек.
+@ Countdown
+= Відлік
+@ Delayed capture sounds
+= Звуки відкладеного знімка
+@ Bottom right corner
+= Правий нижній кут
+@ Bottom left corner
+= Лівий нижній кут
+@ Top right corner
+= Правий верхній кут
+@ Top left corner
+= Лівий верхній кут
+@ Center of the screen
+= По центру екрана
+@ Next to the cursor
+= Біля курсора
+@ Hotkey (Shift + PrtSc by default)
+= Гаряча клавіша (за замовчуванням Shift + PrtSc)
+@ Capture right away during the countdown
+= Зняти одразу, не чекаючи відліку
+@ Press the hotkey again
+= Натиснути гарячу клавішу ще раз
+@ Cancel the countdown
+= Скасувати відлік
+@ Esc, click the countdown or the tray icon
+= Esc, клацання по відліку або по значку в треї
+@ Screenshot copied to the clipboard
+= Знімок скопійовано в буфер обміну
+@ Whole screen
+= Увесь екран
+@ Capture all monitors (off: only the one with the cursor)
+= Знімати всі монітори (вимк.: лише той, де курсор)
+@ To a file
+= У файл
+@ To a file, delayed
+= У файл із затримкою
+@ Copy, delayed
+= У буфер із затримкою
+@ Whole screen to a file
+= Увесь екран у файл
+@ Whole screen to a file in {0} s
+= Увесь екран у файл через {0} с
+@ Whole screen to a file after the countdown
+= Увесь екран у файл після відліку
+@ Hotkey (Ctrl + PrtSc by default)
+= Гаряча клавіша (за замовчуванням Ctrl + PrtSc)
+@ Hotkey (Ctrl + Shift + PrtSc by default)
+= Гаряча клавіша (за замовчуванням Ctrl + Shift + PrtSc)
+@ The hotkeys must be different.
+= Гарячі клавіші мають відрізнятися.
+@ Whole screen to the clipboard after the countdown
+= Увесь екран у буфер обміну після відліку
+@ Whole screen to the clipboard in {0} s
+= Увесь екран у буфер через {0} с
+@ Copy the area after the countdown
+= Скопіювати область після відліку
+@ Shift+C or Shift + click Copy
+= Shift+C або Shift + клацання по «Копіювати»
+@ Save the area after the countdown
+= Зберегти область після відліку
+@ Shift+S or Shift + click Save
+= Shift+S або Shift + клацання по «Зберегти»
+@ The same without the dialog
+= Те саме без діалогу
+@ Ctrl+Shift+S or Ctrl + Shift + click Save
+= Ctrl+Shift+S або Ctrl + Shift + клацання по «Зберегти»
