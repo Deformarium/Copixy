@@ -7,7 +7,7 @@ setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
 rem Files removed from the project (sources, old README screenshots). Add new names here, separated by spaces.
-set OBSOLETE=src\FontPicker.cs docs\screenshots\02_Features.jpg docs\screenshots\04_Menu.jpg docs\screenshots\05_Settings.jpg
+set OBSOLETE=src\FontPicker.cs docs\screenshots\02_Features.jpg docs\screenshots\04_Menu.jpg docs\screenshots\05_Settings.jpg docs\screenshots\03_Zoom.jpg docs\screenshots\05_Features.jpg docs\screenshots\06_Settings.jpg docs\screenshots\07_DarkTheme.jpg docs\screenshots\08_Start.jpg
 
 for /f %%t in ('powershell -NoProfile -Command "Get-Date -Format yyyy-MM-dd_HHmmss"') do set TS=%%t
 set TRASH=_work\Trash\%TS%
